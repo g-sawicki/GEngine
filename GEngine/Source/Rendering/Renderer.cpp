@@ -97,6 +97,17 @@ constexpr uint32_t kAmbientOcclusionScale = 2;
     };
 }
 
+// Tone-mapped, gamma-space color with luma in alpha; input to FXAA.
+[[nodiscard]] constexpr TextureDesc LdrTargetDesc(uint32_t width, uint32_t height) noexcept {
+    return TextureDesc{
+        .Width = width,
+        .Height = height,
+        .Format = DXGI_FORMAT_R8G8B8A8_UNORM,
+        .Usage = TextureUsage::ShaderResource | TextureUsage::UnorderedAccess,
+        .InitialState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+    };
+}
+
 [[nodiscard]] constexpr TextureDesc PresentTargetDesc(uint32_t width, uint32_t height) noexcept {
     return TextureDesc{
         .Width = width,
@@ -129,6 +140,7 @@ Renderer::Renderer(HWND hwnd, uint32_t width, uint32_t height, bool useWarp, uin
       m_GpuResources(m_Device, m_UploadEngine), m_FrameResources(CreateFrameResources()),
       m_HdrTexture(Texture(m_Device, HdrTargetDesc(width, height))),
       m_BloomTexture(Texture(m_Device, BloomTargetDesc(width, height))),
+      m_LdrTexture(Texture(m_Device, LdrTargetDesc(width, height))),
       m_PresentTarget(Texture(m_Device, PresentTargetDesc(width, height))),
       m_AmbientOcclusionTexture(Texture(m_Device, AmbientOcclusionTargetDesc(width, height))),
       m_BlurredAmbientOcclusionTexture(Texture(m_Device, AmbientOcclusionTargetDesc(width, height))),
@@ -139,7 +151,7 @@ Renderer::Renderer(HWND hwnd, uint32_t width, uint32_t height, bool useWarp, uin
       m_ForwardLightingPass(m_Device, m_HdrTexture.GetDesc().Format, m_DepthTexture.GetDesc().Format),
       m_GBufferPass(m_Device, kGBufferFormats, m_DepthTexture.GetDesc().Format), m_SSAOPass(m_Device, m_UploadEngine),
       m_GaussianBlurPass(m_Device), m_DeferredLightingPass(m_Device), m_BloomPass(m_Device), m_ToneMapPass(m_Device),
-      m_SkyboxRenderer(m_Device, m_UploadEngine, m_GpuResources, m_HdrTexture.GetDesc().Format,
+      m_FxaaPass(m_Device), m_SkyboxRenderer(m_Device, m_UploadEngine, m_GpuResources, m_HdrTexture.GetDesc().Format,
                        m_DepthTexture.GetDesc().Format) {}
 
 Renderer::FrameResources Renderer::CreateFrameResources() {
@@ -188,6 +200,7 @@ void Renderer::CreateRenderTargets(uint32_t width, uint32_t height) {
     m_DepthTexture.Create(m_Device, DepthStencilTargetDesc(width, height));
     m_HdrTexture.Create(m_Device, HdrTargetDesc(width, height));
     m_BloomTexture.Create(m_Device, BloomTargetDesc(width, height));
+    m_LdrTexture.Create(m_Device, LdrTargetDesc(width, height));
     m_PresentTarget.Create(m_Device, PresentTargetDesc(width, height));
     m_AmbientOcclusionTexture.Create(m_Device, AmbientOcclusionTargetDesc(width, height));
     m_BlurredAmbientOcclusionTexture.Create(m_Device, AmbientOcclusionTargetDesc(width, height));
@@ -211,6 +224,7 @@ void Renderer::Destroy() {
     m_PresentTarget.Reset();
     m_HdrTexture.Reset();
     m_BloomTexture.Reset();
+    m_LdrTexture.Reset();
     m_AmbientOcclusionTexture.Reset();
     m_BlurredAmbientOcclusionTexture.Reset();
     m_ShadowMapTexture.Reset();
@@ -528,10 +542,27 @@ void Renderer::Render(const Scene& scene, const AssetManager& assetManager, UI::
         TransitionResource(cmdList, m_PresentTarget.GetResource(), D3D12_RESOURCE_STATE_COPY_SOURCE,
                            D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
-        // Tone mapping
-        m_ToneMapPass.Dispatch(*frame.CommandList, m_HdrTexture.GetSrvIndex(), m_PresentTarget.GetUavIndex(),
+        // Tone mapping, into the LDR texture when FXAA runs after it
+        const bool fxaaEnabled = m_Settings.Fxaa.Enabled;
+        if (fxaaEnabled) {
+            TransitionResource(cmdList, m_LdrTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                               D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        }
+
+        const Texture& toneMapTarget = fxaaEnabled ? m_LdrTexture : m_PresentTarget;
+        m_ToneMapPass.Dispatch(*frame.CommandList, m_HdrTexture.GetSrvIndex(), toneMapTarget.GetUavIndex(),
                                *frame.SceneInfoConstantBuffer, m_SwapChain.GetWidth(), m_SwapChain.GetHeight(),
                                m_Settings.ToneMapping);
+
+        // FXAA
+        if (fxaaEnabled) {
+            TransitionResource(cmdList, m_LdrTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                               D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+
+            m_FxaaPass.Dispatch(*frame.CommandList, m_LdrTexture.GetSrvIndex(), m_PresentTarget.GetUavIndex(),
+                                *frame.SceneInfoConstantBuffer, m_SwapChain.GetWidth(), m_SwapChain.GetHeight(),
+                                m_Settings.Fxaa);
+        }
     }
 
     // Present target

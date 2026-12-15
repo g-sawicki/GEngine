@@ -94,6 +94,14 @@ void Application::BuildRendererUI() {
     ImGui::BeginDisabled(settings.Mode != RenderMode::Deferred);
     ImGui::SliderFloat("Radius", &settings.SSAO.SampleRadius, 0.01f, 1.0f, "%.3f");
     ImGui::EndDisabled();
+
+    ImGui::SeparatorText("FXAA");
+    ImGui::Checkbox("Enabled", &settings.Fxaa.Enabled);
+    ImGui::BeginDisabled(!settings.Fxaa.Enabled);
+    ImGui::SliderFloat("Subpixel", &settings.Fxaa.Subpix, 0.0f, 1.0f);
+    ImGui::SliderFloat("Edge threshold", &settings.Fxaa.EdgeThreshold, 0.063f, 0.333f);
+    ImGui::SliderFloat("Edge threshold min", &settings.Fxaa.EdgeThresholdMin, 0.0312f, 0.0833f);
+    ImGui::EndDisabled();
     ImGui::End();
 }
 

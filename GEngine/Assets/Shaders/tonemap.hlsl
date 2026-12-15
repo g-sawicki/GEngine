@@ -88,5 +88,6 @@ void ToneMapCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     }
 
     color = pow(color, 1.0f / 2.2f);
-    outputTexture[pixelCoords] = float4(color, 1.0f);
+    // Gamma-space luma in alpha, read by FXAA.
+    outputTexture[pixelCoords] = float4(color, Luminance(color));
 }

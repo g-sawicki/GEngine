@@ -24,6 +24,7 @@
 #include "Rendering/RenderPass/BloomPass.hpp"
 #include "Rendering/RenderPass/DeferredLightingPass.hpp"
 #include "Rendering/RenderPass/ForwardLightingPass.hpp"
+#include "Rendering/RenderPass/FxaaPass.hpp"
 #include "Rendering/RenderPass/GBufferPass.hpp"
 #include "Rendering/RenderPass/GaussianBlurPass.hpp"
 #include "Rendering/RenderPass/SSAOPass.hpp"
@@ -51,6 +52,7 @@ struct RendererSettings {
     RenderPass::GaussianBlurSettings SSAOBlur{};
     RenderPass::BloomSettings Bloom{};
     RenderPass::ToneMapSettings ToneMapping{};
+    RenderPass::FxaaSettings Fxaa{};
 };
 
 class Renderer {
@@ -129,6 +131,7 @@ class Renderer {
     // Render pass resources
     Texture m_HdrTexture{};
     Texture m_BloomTexture{};
+    Texture m_LdrTexture{};
     Texture m_PresentTarget{};
     Texture m_AmbientOcclusionTexture{};
     Texture m_BlurredAmbientOcclusionTexture{};
@@ -145,6 +148,7 @@ class Renderer {
     RenderPass::DeferredLightingPass m_DeferredLightingPass;
     RenderPass::BloomPass m_BloomPass;
     RenderPass::ToneMapPass m_ToneMapPass;
+    RenderPass::FxaaPass m_FxaaPass;
     RendererSettings m_Settings{};
 
     SkyboxRenderer m_SkyboxRenderer;

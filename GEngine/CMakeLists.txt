@@ -14,6 +14,7 @@ compile_shader("shadow_pass.hlsl" "VSMain" "vs_6_6" "shadow_pass_vs.cso")
 compile_shader("shadow_pass.hlsl" "PSMain" "ps_6_6" "shadow_pass_ps.cso")
 compile_shader("bloom.hlsl" "BloomCS" "cs_6_6" "bloom_cs.cso")
 compile_shader("tonemap.hlsl" "ToneMapCS" "cs_6_6" "tonemap_cs.cso")
+compile_shader("fxaa.hlsl" "FxaaCS" "cs_6_6" "fxaa_cs.cso")
 compile_shader("skybox.hlsl" "VSMain" "vs_6_6" "skybox_vs.cso")
 compile_shader("skybox.hlsl" "PSMain" "ps_6_6" "skybox_ps.cso")
 compile_shader("ssao.hlsl" "SSAOCS" "cs_6_6" "ssao_cs.cso")
@@ -33,6 +34,7 @@ set(GENGINE_SHADERS
     "${SHADER_GEN_DIR}/shadow_pass_ps.cso"
     "${SHADER_GEN_DIR}/bloom_cs.cso"
     "${SHADER_GEN_DIR}/tonemap_cs.cso"
+    "${SHADER_GEN_DIR}/fxaa_cs.cso"
     "${SHADER_GEN_DIR}/skybox_vs.cso"
     "${SHADER_GEN_DIR}/skybox_ps.cso"
     "${SHADER_GEN_DIR}/ssao_cs.cso"
@@ -53,6 +55,7 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Assets/Shaders/Interop/Interop.h"
     "Assets/Shaders/Interop/DeferredLighting.h"
     "Assets/Shaders/Interop/ForwardLighting.h"
+    "Assets/Shaders/Interop/Fxaa.h"
     "Assets/Shaders/Interop/GaussianBlur.h"
     "Assets/Shaders/Interop/GBuffer.h"
     "Assets/Shaders/Interop/Light.h"
@@ -117,6 +120,8 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Source/Rendering/RenderPass/DeferredLightingPass.hpp"
     "Source/Rendering/RenderPass/ForwardLightingPass.cpp"
     "Source/Rendering/RenderPass/ForwardLightingPass.hpp"
+    "Source/Rendering/RenderPass/FxaaPass.cpp"
+    "Source/Rendering/RenderPass/FxaaPass.hpp"
     "Source/Rendering/RenderPass/GaussianBlurPass.cpp"
     "Source/Rendering/RenderPass/GaussianBlurPass.hpp"
     "Source/Rendering/RenderPass/GBufferPass.cpp"
