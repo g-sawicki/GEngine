@@ -28,6 +28,9 @@ struct MeshGPU {
     Buffer IndexBuffer{};
     UINT VertexStride{};
     UINT IndexCount{};
+
+    DirectX::BoundingBox BoundingBox{};
+    D3D_PRIMITIVE_TOPOLOGY PrimitiveTopology{D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST};
 };
 
 struct MaterialGPU {
@@ -36,18 +39,25 @@ struct MaterialGPU {
     uint32_t RoughnessMetallicIndex{};
 };
 
-struct RenderItem {
+struct RenderInstance {
     const MeshGPU* Mesh{};
-    D3D12_GPU_VIRTUAL_ADDRESS ObjectConstantBuffer{};
     MaterialGPU Material{};
+    DirectX::XMFLOAT3X4 World{};
+    DirectX::XMFLOAT3X4 Normal{};
     DirectX::BoundingBox BoundingBox{};
     bool ShadowCaster{true};
+};
+
+struct MeshBatch {
+    const MeshGPU* Mesh{};
+    MaterialGPU Material{};
+    uint32_t InstanceStart{};
+    uint32_t InstanceCount{};
 };
 
 struct GpuMesh {
     MeshGPU Geometry{};
     MaterialGPU Material{};
-    DirectX::BoundingBox BoundingBox{};
 };
 
 struct GpuModel {
@@ -63,7 +73,7 @@ struct ModelHandle {
 
 struct ModelComponent {
     ModelHandle Model{};
-    bool CastsShadow{true};
+    bool ShadowCaster{true};
 };
 
 } // namespace GEngine

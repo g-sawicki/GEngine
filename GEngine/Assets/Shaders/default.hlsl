@@ -20,20 +20,22 @@ struct PSInput {
 ConstantBuffer<ForwardLightingConstants> constantsCB : register(b0);
 ConstantBuffer<SceneInfo> sceneInfoCB : register(b1);
 ConstantBuffer<CascadedShadowMapsData> csmDataCB : register(b2);
-ConstantBuffer<ObjectData> objectDataCB : register(b3);
 SamplerState texSampler : register(s0);
 SamplerComparisonState shadowSampler : register(s1);
 
 [shader("vertex")]
-PSInput VSMain(VSInput input) {
-    float4 worldPos = mul(float4(input.position, 1.0f), objectDataCB.world);
+PSInput VSMain(VSInput input, uint instanceId : SV_InstanceID) {
+    StructuredBuffer<InstanceData> instanceDataSB = ResourceDescriptorHeap[sceneInfoCB.instanceDataIndex];
+    const InstanceData instanceData = instanceDataSB[sceneInfoCB.instanceDataOffset + constantsCB.InstanceDataStart + instanceId];
+
+    const float3 worldPos = mul(instanceData.world, float4(input.position, 1.0f));
 
     PSInput output;
-    output.position = mul(worldPos, sceneInfoCB.viewProjection);
+    output.position = mul(float4(worldPos, 1.0f), sceneInfoCB.viewProjection);
     output.uv = input.uv;
-    output.worldPos = worldPos.xyz;
-    output.tangent = normalize(mul(float4(input.tangent, 0.0f), objectDataCB.world).xyz);
-    output.normal = normalize(mul(float4(input.normal, 0.0f), objectDataCB.normal).xyz);
+    output.worldPos = worldPos;
+    output.tangent = normalize(mul(instanceData.world, float4(input.tangent, 0.0f)));
+    output.normal = normalize(mul(instanceData.normal, float4(input.normal, 0.0f)));
     return output;
 }
 

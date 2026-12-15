@@ -13,11 +13,10 @@ ForwardLightingPass::ForwardLightingPass(Device& device, DXGI_FORMAT colorFormat
       m_PipelineState(CreatePipelineState(device, m_RootSignature, colorFormat, depthFormat)) {}
 
 RootSignature ForwardLightingPass::CreateRootSignature(Device& device) {
-    CD3DX12_ROOT_PARAMETER1 rootParams[4]{};
+    CD3DX12_ROOT_PARAMETER1 rootParams[3]{};
     rootParams[0].InitAsConstants(RootConstantCount<ForwardLightingConstants>, 0);
     rootParams[1].InitAsConstantBufferView(1);
     rootParams[2].InitAsConstantBufferView(2);
-    rootParams[3].InitAsConstantBufferView(3);
 
     D3D12_STATIC_SAMPLER_DESC staticSamplers[2]{};
     staticSamplers[0] = D3D12_STATIC_SAMPLER_DESC{
@@ -93,8 +92,7 @@ PipelineState ForwardLightingPass::CreatePipelineState(Device& device, const Roo
 
 void ForwardLightingPass::OnRender(CommandList& commandList, const Texture& colorTexture, const Texture& depthTexture,
                                    const Texture& shadowMapTexture, const Buffer& sceneInfoCB,
-                                   const Buffer& cascadedShadowMapsDataCB, std::span<const RenderItem> renderItems,
-                                   const VisibleItems& visibleItems) {
+                                   const Buffer& cascadedShadowMapsDataCB, std::span<const MeshBatch> batches) {
 
     auto* cmdList = commandList.GetHandle();
     cmdList->ClearRenderTargetView(colorTexture.GetRtvHandle(), colorTexture.GetDesc().ClearValue.Color, 0, nullptr);
@@ -120,23 +118,21 @@ void ForwardLightingPass::OnRender(CommandList& commandList, const Texture& colo
     ForwardLightingConstants constants{
         .ShadowIndex = shadowMapTexture.GetSrvIndex(),
     };
-    for (const uint32_t itemIndex : visibleItems.Indices) {
-        const RenderItem& item = renderItems[itemIndex];
-
-        constants.AlbedoIndex = item.Material.AlbedoIndex;
-        constants.NormalIndex = item.Material.NormalIndex;
-        constants.RoughnessMetallicIndex = item.Material.RoughnessMetallicIndex;
+    for (const MeshBatch& batch : batches) {
+        constants.AlbedoIndex = batch.Material.AlbedoIndex;
+        constants.NormalIndex = batch.Material.NormalIndex;
+        constants.RoughnessMetallicIndex = batch.Material.RoughnessMetallicIndex;
+        constants.InstanceDataStart = batch.InstanceStart;
         cmdList->SetGraphicsRoot32BitConstants(0, RootConstantCount<ForwardLightingConstants>, &constants, 0);
-        cmdList->SetGraphicsRootConstantBufferView(3, item.ObjectConstantBuffer);
 
-        auto vbv{item.Mesh->VertexBuffer.GetVBV(item.Mesh->VertexStride)};
+        auto vbv{batch.Mesh->VertexBuffer.GetVBV(batch.Mesh->VertexStride)};
         cmdList->IASetVertexBuffers(0, 1, &vbv);
 
-        auto ibv{item.Mesh->IndexBuffer.GetIBV()};
+        auto ibv{batch.Mesh->IndexBuffer.GetIBV()};
         cmdList->IASetIndexBuffer(&ibv);
 
-        cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-        cmdList->DrawIndexedInstanced(item.Mesh->IndexCount, 1, 0, 0, 0);
+        cmdList->IASetPrimitiveTopology(batch.Mesh->PrimitiveTopology);
+        cmdList->DrawIndexedInstanced(batch.Mesh->IndexCount, batch.InstanceCount, 0, 0, 0);
     }
 }
 

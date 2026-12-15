@@ -101,6 +101,7 @@ uint32_t GpuResourceCache::ResolveTextureIndex(int32_t sourceIndex, uint32_t fal
 void GpuResourceCache::StageMeshGeometry(MeshGPU& outGeometry, const Mesh& mesh) {
     outGeometry.VertexStride = static_cast<UINT>(sizeof(Vertex));
     outGeometry.IndexCount = static_cast<UINT>(mesh.Indices.size());
+    outGeometry.BoundingBox = mesh.BoundingBox;
 
     if (!mesh.Vertices.empty()) {
         const UINT64 vertexBytes = mesh.Vertices.size() * sizeof(Vertex);
@@ -134,7 +135,6 @@ void GpuResourceCache::StageModel(const Model& model, const uint32_t cpuModelId)
     for (const Mesh& mesh : model.Meshes) {
         GpuMesh gpuMesh;
         StageMeshGeometry(gpuMesh.Geometry, mesh);
-        gpuMesh.BoundingBox = mesh.BoundingBox;
 
         gpuMesh.Material.AlbedoIndex = m_DefaultAlbedo->GetSrvIndex();
         gpuMesh.Material.NormalIndex = m_DefaultNormal->GetSrvIndex();

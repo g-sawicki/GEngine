@@ -13,10 +13,9 @@ GBufferPass::GBufferPass(Device& device, const GBufferFormats& gBufferFormats, D
       m_PipelineState(CreatePipelineState(device, m_RootSignature, gBufferFormats, depthFormat)) {}
 
 RootSignature GBufferPass::CreateRootSignature(Device& device) {
-    CD3DX12_ROOT_PARAMETER1 rootParams[3]{};
+    CD3DX12_ROOT_PARAMETER1 rootParams[2]{};
     rootParams[0].InitAsConstants(RootConstantCount<GBufferConstants>, 0);
     rootParams[1].InitAsConstantBufferView(1);
-    rootParams[2].InitAsConstantBufferView(2);
 
     D3D12_STATIC_SAMPLER_DESC staticSamplers[2]{};
     staticSamplers[0] = D3D12_STATIC_SAMPLER_DESC{
@@ -93,7 +92,7 @@ PipelineState GBufferPass::CreatePipelineState(Device& device, const RootSignatu
 
 void GBufferPass::OnRender(CommandList& commandList, const GBufferTextures& gBufferTextures,
                            const Texture& depthTexture, const Buffer& sceneInfoCB,
-                           std::span<const RenderItem> renderItems, const VisibleItems& visibleItems) {
+                           std::span<const MeshBatch> batches) {
     auto* cmdList = commandList.GetHandle();
 
     cmdList->ClearRenderTargetView(gBufferTextures.AlbedoTexture.GetRtvHandle(),
@@ -127,25 +126,23 @@ void GBufferPass::OnRender(CommandList& commandList, const GBufferTextures& gBuf
     cmdList->SetGraphicsRootSignature(m_RootSignature.Get());
     cmdList->SetPipelineState(m_PipelineState.Get());
     cmdList->SetGraphicsRootConstantBufferView(1, sceneInfoCB.GetGPUVirtualAddress());
-    cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    for (const uint32_t itemIndex : visibleItems.Indices) {
-        const RenderItem& item = renderItems[itemIndex];
-
+    for (const MeshBatch& batch : batches) {
         const GBufferConstants constants{
-            .AlbedoIndex = item.Material.AlbedoIndex,
-            .NormalIndex = item.Material.NormalIndex,
-            .RoughnessMetallicIndex = item.Material.RoughnessMetallicIndex,
+            .AlbedoIndex = batch.Material.AlbedoIndex,
+            .NormalIndex = batch.Material.NormalIndex,
+            .RoughnessMetallicIndex = batch.Material.RoughnessMetallicIndex,
+            .InstanceDataStart = batch.InstanceStart,
         };
         cmdList->SetGraphicsRoot32BitConstants(0, RootConstantCount<GBufferConstants>, &constants, 0);
-        cmdList->SetGraphicsRootConstantBufferView(2, item.ObjectConstantBuffer);
 
-        auto vbv{item.Mesh->VertexBuffer.GetVBV(item.Mesh->VertexStride)};
+        auto vbv{batch.Mesh->VertexBuffer.GetVBV(batch.Mesh->VertexStride)};
         cmdList->IASetVertexBuffers(0, 1, &vbv);
 
-        auto ibv{item.Mesh->IndexBuffer.GetIBV()};
+        auto ibv{batch.Mesh->IndexBuffer.GetIBV()};
         cmdList->IASetIndexBuffer(&ibv);
 
-        cmdList->DrawIndexedInstanced(item.Mesh->IndexCount, 1, 0, 0, 0);
+        cmdList->IASetPrimitiveTopology(batch.Mesh->PrimitiveTopology);
+        cmdList->DrawIndexedInstanced(batch.Mesh->IndexCount, batch.InstanceCount, 0, 0, 0);
     }
 }
 

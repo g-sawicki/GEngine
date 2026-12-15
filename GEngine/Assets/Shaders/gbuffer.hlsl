@@ -23,17 +23,18 @@ struct GBufferRenderTargets {
 
 ConstantBuffer<GBufferConstants> constantsCB : register(b0);
 ConstantBuffer<SceneInfo> sceneInfoCB : register(b1);
-ConstantBuffer<ObjectData> objectDataCB : register(b2);
 SamplerState texSampler : register(s0);
 
 [shader("vertex")]
-PSInput VSMain(VSInput input) {
-    float4 worldPos = mul(float4(input.position, 1.0f), objectDataCB.world);
+PSInput VSMain(VSInput input, uint instanceId : SV_InstanceID) {
+    StructuredBuffer<InstanceData> instanceDataSB = ResourceDescriptorHeap[sceneInfoCB.instanceDataIndex];
+    const InstanceData instanceData = instanceDataSB[sceneInfoCB.instanceDataOffset + constantsCB.InstanceDataStart + instanceId];
 
     PSInput output;
-    output.position = mul(worldPos, sceneInfoCB.viewProjection);
-    output.normal = normalize(mul(float4(input.normal, 0.0f), objectDataCB.normal).xyz);
-    output.tangent = normalize(mul(float4(input.tangent, 0.0f), objectDataCB.world).xyz);
+    const float3 worldPos = mul(instanceData.world, float4(input.position, 1.0f));
+    output.position = mul(float4(worldPos, 1.0f), sceneInfoCB.viewProjection);
+    output.normal = normalize(mul(instanceData.normal, float4(input.normal, 0.0f)));
+    output.tangent = normalize(mul(instanceData.world, float4(input.tangent, 0.0f)));
     output.uv = input.uv;
     return output;
 }

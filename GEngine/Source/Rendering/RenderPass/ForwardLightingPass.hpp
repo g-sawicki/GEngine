@@ -8,7 +8,6 @@
 #include "Graphics/D3D12/RootSignature.hpp"
 #include "Graphics/D3D12/Texture.hpp"
 #include "Rendering/Components.hpp"
-#include "Rendering/Culling.hpp"
 
 #include <span>
 
@@ -22,7 +21,7 @@ class ForwardLightingPass {
 
     void OnRender(CommandList& commandList, const Texture& colorTexture, const Texture& depthTexture,
                   const Texture& shadowMapTexture, const Buffer& sceneInfoCB, const Buffer& cascadedShadowMapsDataCB,
-                  std::span<const RenderItem> renderItems, const VisibleItems& visibleItems);
+                  std::span<const MeshBatch> batches);
 
   private:
     static RootSignature CreateRootSignature(Device& device);

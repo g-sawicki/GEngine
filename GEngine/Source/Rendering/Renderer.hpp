@@ -17,6 +17,7 @@
 #include "Graphics/D3D12/RootSignature.hpp"
 #include "Graphics/D3D12/SwapChain.hpp"
 #include "Graphics/D3D12/Texture.hpp"
+#include "Interop/Common.h"
 #include "Rendering/Components.hpp"
 #include "Rendering/Culling.hpp"
 #include "Rendering/GpuResourceCache.hpp"
@@ -34,6 +35,7 @@
 
 #include <array>
 #include <memory>
+#include <span>
 #include <vector>
 
 namespace GEngine {
@@ -94,18 +96,27 @@ class Renderer {
     using FrameResources = std::array<FrameResource, SwapChain::NumFrames>;
 
     struct RenderLists {
-        std::vector<RenderItem> RenderItems;
+        std::vector<RenderInstance> Instances;
         VisibleItems CameraVisibleItems;
         CascadeVisibility ShadowCascades;
+
+        // Per-frame InstanceData for every view, uploaded as one block.
+        std::vector<InstanceData> GpuInstances;
+        std::vector<MeshBatch> CameraBatches;
+        std::array<std::vector<MeshBatch>, kMaxCascades> CascadeBatches;
     };
 
     FrameResources CreateFrameResources();
     void CreateRenderTargets(uint32_t width, uint32_t height);
 
     void UpdateGpuScene(const Scene& scene, const AssetManager& assetManager);
-    void UploadSceneData(const Scene& scene, const CascadedShadowMapsData& cascades, FrameResource& frameResources);
-    void CreateRenderItems(const Scene& scene, LinearAllocator& transientAllocator,
-                           std::vector<RenderItem>& renderItems);
+    void UploadSceneData(const Scene& scene, const CascadedShadowMapsData& cascades, uint32_t instanceDataOffset,
+                         FrameResource& frame);
+    void GatherRenderInstances(const Scene& scene, std::vector<RenderInstance>& instances);
+    void BuildMeshBatches(std::span<const RenderInstance> instances, const VisibleItems& visibleItems,
+                          std::vector<MeshBatch>& batches);
+    // Returns the element offset of the uploaded instance data within the frame's instance data buffer.
+    [[nodiscard]] uint32_t UploadInstanceData(FrameResource& frame);
 
     Device m_Device;
     CommandQueue m_CommandQueue;

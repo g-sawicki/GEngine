@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <tuple>
 
 namespace GEngine {
 
@@ -177,6 +178,8 @@ Renderer::FrameResources Renderer::CreateFrameResources() {
 
         frameResource.TransientLinearAllocator =
             std::make_unique<LinearAllocator>(m_Device, kTransientLinearAllocatorSize);
+        frameResource.TransientLinearAllocator->GetBuffer().CreateStructuredBufferSRV(
+            m_Device, static_cast<UINT>(kTransientLinearAllocatorSize / sizeof(InstanceData)), sizeof(InstanceData));
     }
     return frame;
 }
@@ -273,7 +276,8 @@ void Renderer::UpdateGpuScene(const Scene& scene, const AssetManager& assetManag
     m_SkyboxRenderer.Update(scene.GetSkybox());
 }
 
-void Renderer::UploadSceneData(const Scene& scene, const CascadedShadowMapsData& cascades, FrameResource& frame) {
+void Renderer::UploadSceneData(const Scene& scene, const CascadedShadowMapsData& cascades,
+                               const uint32_t instanceDataOffset, FrameResource& frame) {
     SceneInfo sceneInfo = scene.GetSceneInfo();
     sceneInfo.screenResolution.x = m_SwapChain.GetWidth();
     sceneInfo.screenResolution.y = m_SwapChain.GetHeight();
@@ -283,14 +287,15 @@ void Renderer::UploadSceneData(const Scene& scene, const CascadedShadowMapsData&
     WriteDynamicBuffer(*frame.LightDataStructuredBuffer, lightData.data(), lightData.size() * sizeof(LightData));
     sceneInfo.lightCount = static_cast<uint32_t>(lightData.size());
     sceneInfo.lightIndex = frame.LightDataStructuredBuffer->GetSrvIndex();
+    sceneInfo.instanceDataIndex = frame.TransientLinearAllocator->GetBuffer().GetSrvIndex();
+    sceneInfo.instanceDataOffset = instanceDataOffset;
 
     WriteDynamicBuffer(*frame.SceneInfoConstantBuffer, &sceneInfo, sizeof(sceneInfo));
     WriteDynamicBuffer(*frame.CascadedShadowMapsDataConstantBuffer, &cascades, sizeof(cascades));
 }
 
-void Renderer::CreateRenderItems(const Scene& scene, LinearAllocator& transientAllocator,
-                                 std::vector<RenderItem>& renderItems) {
-    renderItems.clear();
+void Renderer::GatherRenderInstances(const Scene& scene, std::vector<RenderInstance>& instances) {
+    instances.clear();
     for (const auto& [entity, modelComponent] : scene.GetEntityRegistry().View<ModelComponent>()) {
         if (!modelComponent.Model.IsValid())
             continue;
@@ -299,31 +304,69 @@ void Renderer::CreateRenderItems(const Scene& scene, LinearAllocator& transientA
         if (!gpuModel)
             continue;
 
-        auto [objectConstantBufferPtr, objectConstantBufferGpuAddress] =
-            transientAllocator.Allocate(sizeof(ObjectData), D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
-
-        ObjectData objectData{};
         const Transform* transform = scene.GetEntityRegistry().GetComponent<Transform>(entity);
         const DirectX::XMMATRIX worldMatrix = transform ? transform->GetMatrix() : DirectX::XMMatrixIdentity();
         const DirectX::XMMATRIX normalMatrix =
             DirectX::XMMatrixTranspose(DirectX::XMMatrixInverse(nullptr, worldMatrix));
-        DirectX::XMStoreFloat4x4(&objectData.world, worldMatrix);
-        DirectX::XMStoreFloat4x4(&objectData.normal, normalMatrix);
-        std::memcpy(objectConstantBufferPtr, &objectData, sizeof(ObjectData));
+
+        DirectX::XMFLOAT3X4 world;
+        DirectX::XMFLOAT3X4 normal;
+        DirectX::XMStoreFloat3x4(&world, worldMatrix);
+        DirectX::XMStoreFloat3x4(&normal, normalMatrix);
 
         for (const GpuMesh& mesh : gpuModel->Meshes) {
             DirectX::BoundingBox worldBounds;
-            mesh.BoundingBox.Transform(worldBounds, worldMatrix);
+            mesh.Geometry.BoundingBox.Transform(worldBounds, worldMatrix);
 
-            renderItems.push_back({
+            instances.push_back({
                 .Mesh = &mesh.Geometry,
-                .ObjectConstantBuffer = objectConstantBufferGpuAddress,
                 .Material = mesh.Material,
+                .World = world,
+                .Normal = normal,
                 .BoundingBox = worldBounds,
-                .ShadowCaster = modelComponent.CastsShadow,
+                .ShadowCaster = modelComponent.ShadowCaster,
             });
         }
     }
+}
+
+void Renderer::BuildMeshBatches(std::span<const RenderInstance> instances, const VisibleItems& visibleItems,
+                                std::vector<MeshBatch>& batches) {
+    batches.clear();
+
+    std::vector<uint32_t> order(visibleItems.Indices.begin(), visibleItems.Indices.end());
+    const auto batchKey = [&instances](const uint32_t index) {
+        const RenderInstance& instance = instances[index];
+        return std::tuple{instance.Mesh, instance.Material.AlbedoIndex, instance.Material.NormalIndex,
+                          instance.Material.RoughnessMetallicIndex};
+    };
+    std::ranges::stable_sort(order, {}, batchKey);
+
+    std::vector<InstanceData>& gpuInstances = m_RenderLists.GpuInstances;
+    for (size_t i{}; i < order.size(); ++i) {
+        const RenderInstance& instance = instances[order[i]];
+        if (i == 0 || batchKey(order[i]) != batchKey(order[i - 1])) {
+            batches.push_back({
+                .Mesh = instance.Mesh,
+                .Material = instance.Material,
+                .InstanceStart = static_cast<uint32_t>(gpuInstances.size()),
+                .InstanceCount = 0,
+            });
+        }
+        gpuInstances.push_back({.world = instance.World, .normal = instance.Normal});
+        ++batches.back().InstanceCount;
+    }
+}
+
+uint32_t Renderer::UploadInstanceData(FrameResource& frame) {
+    const std::vector<InstanceData>& gpuInstances = m_RenderLists.GpuInstances;
+    if (gpuInstances.empty())
+        return 0;
+
+    const size_t size = gpuInstances.size() * sizeof(InstanceData);
+    const LinearAllocation allocation = frame.TransientLinearAllocator->Allocate(size, sizeof(InstanceData));
+    std::memcpy(allocation.CpuAddress, gpuInstances.data(), size);
+    return static_cast<uint32_t>(allocation.Offset / sizeof(InstanceData));
 }
 
 void Renderer::Render(const Scene& scene, const AssetManager& assetManager, UI::Overlay* overlay) {
@@ -341,13 +384,24 @@ void Renderer::Render(const Scene& scene, const AssetManager& assetManager, UI::
     frame.TransientLinearAllocator->Reset();
 
     UpdateGpuScene(scene, assetManager);
-    UploadSceneData(scene, cascades, frame);
 
-    CreateRenderItems(scene, *frame.TransientLinearAllocator, m_RenderLists.RenderItems);
+    GatherRenderInstances(scene, m_RenderLists.Instances);
 
-    CullView(m_RenderLists.RenderItems, Frustum::FromViewProjection(scene.GetActiveCamera().GetViewProjectionMatrix()),
+    CullView(m_RenderLists.Instances, Frustum::FromViewProjection(scene.GetActiveCamera().GetViewProjectionMatrix()),
              m_RenderLists.CameraVisibleItems);
-    CullShadowCascades(m_RenderLists.RenderItems, cascades, m_RenderLists.ShadowCascades);
+    CullShadowCascades(m_RenderLists.Instances, cascades, m_RenderLists.ShadowCascades);
+
+    m_RenderLists.GpuInstances.clear();
+    BuildMeshBatches(m_RenderLists.Instances, m_RenderLists.CameraVisibleItems, m_RenderLists.CameraBatches);
+    for (uint32_t cascadeIndex{}; cascadeIndex < m_RenderLists.ShadowCascades.Count; ++cascadeIndex) {
+        BuildMeshBatches(m_RenderLists.Instances, m_RenderLists.ShadowCascades.Cascades[cascadeIndex],
+                         m_RenderLists.CascadeBatches[cascadeIndex]);
+    }
+    const uint32_t instanceDataOffset = UploadInstanceData(frame);
+    UploadSceneData(scene, cascades, instanceDataOffset, frame);
+
+    const std::span<const std::vector<MeshBatch>> cascadeBatches{m_RenderLists.CascadeBatches.data(),
+                                                                 m_RenderLists.ShadowCascades.Count};
 
     m_Device.SetDescriptorHeaps(*frame.CommandList);
 
@@ -359,7 +413,7 @@ void Renderer::Render(const Scene& scene, const AssetManager& assetManager, UI::
                            D3D12_RESOURCE_STATE_DEPTH_WRITE);
 
         m_ShadowPass.OnRender(*frame.CommandList, m_ShadowMapTexture, *frame.CascadedShadowMapsDataConstantBuffer,
-                              m_RenderLists.RenderItems, m_RenderLists.ShadowCascades);
+                              *frame.SceneInfoConstantBuffer, cascadeBatches);
     }
 
     if (m_Settings.Mode == RenderMode::Forward) {
@@ -369,7 +423,7 @@ void Renderer::Render(const Scene& scene, const AssetManager& assetManager, UI::
                            D3D12_RESOURCE_STATE_RENDER_TARGET);
         m_ForwardLightingPass.OnRender(*frame.CommandList, m_HdrTexture, m_DepthTexture, m_ShadowMapTexture,
                                        *frame.SceneInfoConstantBuffer, *frame.CascadedShadowMapsDataConstantBuffer,
-                                       m_RenderLists.RenderItems, m_RenderLists.CameraVisibleItems);
+                                       m_RenderLists.CameraBatches);
     } else {
         TransitionResource(cmdList, m_GBufferTextures.AlbedoTexture.GetResource(),
                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
@@ -379,7 +433,7 @@ void Renderer::Render(const Scene& scene, const AssetManager& assetManager, UI::
                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
 
         m_GBufferPass.OnRender(*frame.CommandList, m_GBufferTextures, m_DepthTexture, *frame.SceneInfoConstantBuffer,
-                               m_RenderLists.RenderItems, m_RenderLists.CameraVisibleItems);
+                               m_RenderLists.CameraBatches);
 
         TransitionResource(cmdList, m_GBufferTextures.AlbedoTexture.GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);

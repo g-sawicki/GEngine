@@ -100,21 +100,21 @@ PipelineState CubeMapBakePass::CreatePipelineState(Device& device, const RootSig
 
 void CubeMapBakePass::EquirectangularToCube(CommandList& commandList, const Texture& cubeMapTexture,
                                             uint32_t panoramaSrvIndex, Buffer& cubeFaceCameraBuffer,
-                                            const RenderItem& cubeRenderItem) {
+                                            const MeshGPU& cubeMesh) {
     RenderCubeFaces(commandList, m_EquirectangularToCubePipeline, cubeMapTexture, panoramaSrvIndex,
-                    cubeFaceCameraBuffer, cubeRenderItem);
+                    cubeFaceCameraBuffer, cubeMesh);
 }
 
 void CubeMapBakePass::ConvolveIrradiance(CommandList& commandList, const Texture& irradianceTexture,
                                          uint32_t cubeMapSrvIndex, Buffer& cubeFaceCameraBuffer,
-                                         const RenderItem& cubeRenderItem) {
+                                         const MeshGPU& cubeMesh) {
     RenderCubeFaces(commandList, m_IrradianceConvolutionPipeline, irradianceTexture, cubeMapSrvIndex,
-                    cubeFaceCameraBuffer, cubeRenderItem);
+                    cubeFaceCameraBuffer, cubeMesh);
 }
 
 void CubeMapBakePass::RenderCubeFaces(CommandList& commandList, PipelineState& pipelineState,
                                       const Texture& targetTexture, uint32_t inputSrvIndex,
-                                      const Buffer& cubeFaceCameraBuffer, const RenderItem& cubeRenderItem) {
+                                      const Buffer& cubeFaceCameraBuffer, const MeshGPU& cubeMesh) {
     auto* cmdList = commandList.GetHandle();
 
     const D3D12_VIEWPORT viewport{0.0f,
@@ -140,13 +140,13 @@ void CubeMapBakePass::RenderCubeFaces(CommandList& commandList, PipelineState& p
         CubeMapBakeConstants constants{.InputIndex = inputSrvIndex, .CameraIndex = i};
         cmdList->SetGraphicsRoot32BitConstants(0, RootConstantCount<CubeMapBakeConstants>, &constants, 0);
 
-        auto vbv{cubeRenderItem.Mesh->VertexBuffer.GetVBV(cubeRenderItem.Mesh->VertexStride)};
+        auto vbv{cubeMesh.VertexBuffer.GetVBV(cubeMesh.VertexStride)};
         cmdList->IASetVertexBuffers(0, 1, &vbv);
 
-        auto ibv{cubeRenderItem.Mesh->IndexBuffer.GetIBV()};
+        auto ibv{cubeMesh.IndexBuffer.GetIBV()};
         cmdList->IASetIndexBuffer(&ibv);
 
-        cmdList->DrawIndexedInstanced(cubeRenderItem.Mesh->IndexCount, 1, 0, 0, 0);
+        cmdList->DrawIndexedInstanced(cubeMesh.IndexCount, 1, 0, 0, 0);
     }
 }
 

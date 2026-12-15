@@ -8,9 +8,9 @@
 #include "Graphics/D3D12/RootSignature.hpp"
 #include "Graphics/D3D12/Texture.hpp"
 #include "Rendering/Components.hpp"
-#include "Rendering/Culling.hpp"
 
 #include <span>
+#include <vector>
 
 namespace GEngine::RenderPass {
 
@@ -20,8 +20,8 @@ class ShadowPass {
 
     GE_NO_COPY_NO_MOVE(ShadowPass)
 
-    void OnRender(CommandList& commandList, Texture& shadowMapTexture, Buffer& lightDataConstantBuffer,
-                  std::span<const RenderItem> renderItems, const CascadeVisibility& cascadeVisibleItems);
+    void OnRender(CommandList& commandList, Texture& shadowMapTexture, const Buffer& cascadedShadowMapsDataCB,
+                  const Buffer& sceneInfoCB, std::span<const std::vector<MeshBatch>> cascadeBatches);
 
   private:
     static RootSignature CreateRootSignature(Device& device);

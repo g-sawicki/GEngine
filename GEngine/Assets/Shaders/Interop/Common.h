@@ -19,14 +19,14 @@ struct SceneInfo {
     uint32_t lightCount;
     uint32_t lightIndex;
     uint32_t irradianceIndex;
-    uint32_t pad2;
-    uint32_t pad3;
+    uint32_t instanceDataIndex;
+    uint32_t instanceDataOffset;
     uint32_t pad4;
 };
 
-struct ObjectData {
-    row_major float4x4 world;
-    row_major float4x4 normal;
+struct InstanceData {
+    row_major float3x4 world;
+    row_major float3x4 normal;
 };
 
 #endif // SHADER_INTEROP_COMMON_H

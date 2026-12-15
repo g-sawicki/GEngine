@@ -21,7 +21,8 @@ RootSignature ShadowPass::CreateRootSignature(Device& device) {
     D3D12_ROOT_SIGNATURE_DESC1 rootSigDesc{};
     rootSigDesc.NumParameters = static_cast<UINT>(std::size(rootParams));
     rootSigDesc.pParameters = rootParams;
-    rootSigDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
+    rootSigDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT |
+                        D3D12_ROOT_SIGNATURE_FLAG_CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED;
 
     return RootSignature(device, rootSigDesc);
 }
@@ -55,8 +56,8 @@ PipelineState ShadowPass::CreatePipelineState(Device& device, const RootSignatur
     return PipelineState(device, psoDesc);
 }
 
-void ShadowPass::OnRender(CommandList& commandList, Texture& shadowMapTexture, Buffer& lightDataConstantBuffer,
-                          std::span<const RenderItem> renderItems, const CascadeVisibility& cascadeVisibleItems) {
+void ShadowPass::OnRender(CommandList& commandList, Texture& shadowMapTexture, const Buffer& cascadedShadowMapsDataCB,
+                          const Buffer& sceneInfoCB, std::span<const std::vector<MeshBatch>> cascadeBatches) {
     auto* cmdList = commandList.GetHandle();
 
     uint32_t width = shadowMapTexture.GetDesc().Width;
@@ -68,29 +69,31 @@ void ShadowPass::OnRender(CommandList& commandList, Texture& shadowMapTexture, B
 
     cmdList->SetGraphicsRootSignature(m_RootSignature.Get());
     cmdList->SetPipelineState(m_PipelineState.Get());
-    cmdList->SetGraphicsRootConstantBufferView(1, lightDataConstantBuffer.GetGPUVirtualAddress());
+    cmdList->SetGraphicsRootConstantBufferView(1, cascadedShadowMapsDataCB.GetGPUVirtualAddress());
+    cmdList->SetGraphicsRootConstantBufferView(2, sceneInfoCB.GetGPUVirtualAddress());
 
-    for (uint32_t cascadeIndex{}; cascadeIndex < cascadeVisibleItems.Count; ++cascadeIndex) {
+    for (uint32_t cascadeIndex{}; cascadeIndex < cascadeBatches.size(); ++cascadeIndex) {
         const auto dsvIndex = static_cast<uint16_t>(cascadeIndex);
         const D3D12_CPU_DESCRIPTOR_HANDLE depthDsv = shadowMapTexture.GetDsvHandle(dsvIndex);
         cmdList->OMSetRenderTargets(0, nullptr, FALSE, &depthDsv);
         const D3D12_CLEAR_VALUE& clearValue = shadowMapTexture.GetDesc().ClearValue;
         cmdList->ClearDepthStencilView(depthDsv, D3D12_CLEAR_FLAG_DEPTH, clearValue.DepthStencil.Depth,
                                        clearValue.DepthStencil.Stencil, 0, nullptr);
-        const ShadowPassConstants constants{.CascadeIndex = cascadeIndex};
-        cmdList->SetGraphicsRoot32BitConstants(0, RootConstantCount<ShadowPassConstants>, &constants, 0);
-        for (const uint32_t itemIndex : cascadeVisibleItems.Cascades[cascadeIndex].Indices) {
-            const RenderItem& item = renderItems[itemIndex];
-            cmdList->SetGraphicsRootConstantBufferView(2, item.ObjectConstantBuffer);
+        for (const MeshBatch& batch : cascadeBatches[cascadeIndex]) {
+            const ShadowPassConstants constants{
+                .CascadeIndex = cascadeIndex,
+                .InstanceDataStart = batch.InstanceStart,
+            };
+            cmdList->SetGraphicsRoot32BitConstants(0, RootConstantCount<ShadowPassConstants>, &constants, 0);
 
-            auto vbv{item.Mesh->VertexBuffer.GetVBV(item.Mesh->VertexStride)};
+            auto vbv{batch.Mesh->VertexBuffer.GetVBV(batch.Mesh->VertexStride)};
             cmdList->IASetVertexBuffers(0, 1, &vbv);
 
-            auto ibv{item.Mesh->IndexBuffer.GetIBV()};
+            auto ibv{batch.Mesh->IndexBuffer.GetIBV()};
             cmdList->IASetIndexBuffer(&ibv);
 
-            cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-            cmdList->DrawIndexedInstanced(item.Mesh->IndexCount, 1, 0, 0, 0);
+            cmdList->IASetPrimitiveTopology(batch.Mesh->PrimitiveTopology);
+            cmdList->DrawIndexedInstanced(batch.Mesh->IndexCount, batch.InstanceCount, 0, 0, 0);
         }
     }
 }

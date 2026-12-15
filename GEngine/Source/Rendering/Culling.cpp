@@ -6,13 +6,13 @@
 
 namespace GEngine {
 
-void CullView(std::span<const RenderItem> items, const Frustum& frustum, VisibleItems& visibleItems,
+void CullView(std::span<const RenderInstance> items, const Frustum& frustum, VisibleItems& visibleItems,
               const CullFilter filter) {
     visibleItems.Indices.clear();
     visibleItems.Indices.reserve(items.size());
 
     const bool includeNonCasters = filter == CullFilter::All;
-    const auto isVisible = [&frustum, includeNonCasters](const RenderItem& item) {
+    const auto isVisible = [&frustum, includeNonCasters](const RenderInstance& item) {
         return (includeNonCasters || item.ShadowCaster) && frustum.Intersects(item.BoundingBox);
     };
 
@@ -23,7 +23,7 @@ void CullView(std::span<const RenderItem> items, const Frustum& frustum, Visible
     }
 }
 
-void CullShadowCascades(std::span<const RenderItem> items, const CascadedShadowMapsData& cascades,
+void CullShadowCascades(std::span<const RenderInstance> items, const CascadedShadowMapsData& cascades,
                         CascadeVisibility& cascadeVisibility) {
     cascadeVisibility.Count = std::min(cascades.cascadeCount, kMaxCascades);
     for (uint32_t cascadeIndex{}; cascadeIndex < cascadeVisibility.Count; ++cascadeIndex) {

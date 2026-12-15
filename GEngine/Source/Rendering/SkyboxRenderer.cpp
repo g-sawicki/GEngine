@@ -121,13 +121,12 @@ void SkyboxRenderer::BakeEnvironmentMaps(CommandList& commandList) {
         return;
 
     auto* cmdList = commandList.GetHandle();
-    const RenderItem cubeRenderItem{.Mesh = &m_CubeMesh};
 
     // Equirectangular panorama -> cube map
     TransitionResource(cmdList, m_CubeMapTexture->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
                        D3D12_RESOURCE_STATE_RENDER_TARGET);
     m_CubeMapBakePass.EquirectangularToCube(commandList, *m_CubeMapTexture, m_PanoramaTexture->GetSrvIndex(),
-                                            m_CubeFaceCameraCB, cubeRenderItem);
+                                            m_CubeFaceCameraCB, m_CubeMesh);
     TransitionResource(cmdList, m_CubeMapTexture->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
                        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
@@ -136,7 +135,7 @@ void SkyboxRenderer::BakeEnvironmentMaps(CommandList& commandList) {
                        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
                        D3D12_RESOURCE_STATE_RENDER_TARGET);
     m_CubeMapBakePass.ConvolveIrradiance(commandList, *m_IrradianceTexture, m_CubeMapTexture->GetSrvIndex(),
-                                         m_CubeFaceCameraCB, cubeRenderItem);
+                                         m_CubeFaceCameraCB, m_CubeMesh);
     TransitionResource(cmdList, m_IrradianceTexture->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
                        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 

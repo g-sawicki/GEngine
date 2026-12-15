@@ -21,14 +21,14 @@ class CubeMapBakePass {
     GE_NO_COPY_NO_MOVE(CubeMapBakePass)
 
     void EquirectangularToCube(CommandList& commandList, const Texture& cubeMapTexture, uint32_t panoramaSrvIndex,
-                               Buffer& cubeFaceCameraBuffer, const RenderItem& cubeRenderItem);
+                               Buffer& cubeFaceCameraBuffer, const MeshGPU& cubeMesh);
 
     void ConvolveIrradiance(CommandList& commandList, const Texture& irradianceTexture, uint32_t cubeMapSrvIndex,
-                            Buffer& cubeFaceCameraBuffer, const RenderItem& cubeRenderItem);
+                            Buffer& cubeFaceCameraBuffer, const MeshGPU& cubeMesh);
 
   private:
     void RenderCubeFaces(CommandList& commandList, PipelineState& pipelineState, const Texture& targetTexture,
-                         uint32_t inputSrvIndex, const Buffer& cubeFaceCameraBuffer, const RenderItem& cubeRenderItem);
+                         uint32_t inputSrvIndex, const Buffer& cubeFaceCameraBuffer, const MeshGPU& cubeMesh);
 
     static RootSignature CreateRootSignature(Device& device);
     static PipelineState CreatePipelineState(Device& device, const RootSignature& rootSignature,

@@ -25,10 +25,10 @@ struct CascadeVisibility {
     std::array<VisibleItems, kMaxCascades> Cascades{};
 };
 
-void CullView(std::span<const RenderItem> items, const Frustum& frustum, VisibleItems& visibleItems,
+void CullView(std::span<const RenderInstance> items, const Frustum& frustum, VisibleItems& visibleItems,
               CullFilter filter = CullFilter::All);
 
-void CullShadowCascades(std::span<const RenderItem> items, const CascadedShadowMapsData& cascades,
+void CullShadowCascades(std::span<const RenderInstance> items, const CascadedShadowMapsData& cascades,
                         CascadeVisibility& cascadeVisibility);
 
 } // namespace GEngine

@@ -93,7 +93,7 @@ void Playground::OnInit() {
     GEngine::Entity plane = ecs.Create();
     ecs.AddComponent<GEngine::Transform>(plane, GEngine::Transform{.Scale = {500.0f, 1.0f, 500.0f}});
     ecs.AddComponent<GEngine::ModelComponent>(plane,
-                                              GEngine::ModelComponent{.Model = planeModel, .CastsShadow = false});
+                                              GEngine::ModelComponent{.Model = planeModel, .ShadowCaster = false});
 
     // Porsche
     GEngine::Entity porsche = ecs.Create();
