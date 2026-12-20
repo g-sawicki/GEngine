@@ -1,5 +1,6 @@
 #include "Interop/Common.h"
 #include "Interop/GBuffer.h"
+#include "math.hlsli"
 
 struct VSInput {
     float3 position : POSITION;
@@ -13,12 +14,14 @@ struct PSInput {
     float3 normal : TEXCOORD0;
     float3 tangent : TEXCOORD1;
     float2 uv : TEXCOORD2;
+    float4 previousClip : TEXCOORD3;
 };
 
 struct GBufferRenderTargets {
     float4 Albedo : SV_TARGET0;
     float4 Normal : SV_TARGET1;
     float2 RoughnessMetallic : SV_TARGET2;
+    float2 MotionVectors : SV_TARGET3;
 };
 
 ConstantBuffer<GBufferConstants> constantsCB : register(b0);
@@ -32,10 +35,12 @@ PSInput VSMain(VSInput input, uint instanceId : SV_InstanceID) {
 
     PSInput output;
     const float3 worldPos = mul(instanceData.world, float4(input.position, 1.0f));
-    output.position = mul(float4(worldPos, 1.0f), sceneInfoCB.viewProjection);
+    output.position = mul(float4(worldPos, 1.0f), sceneInfoCB.jitteredViewProjection);
     output.normal = normalize(mul(instanceData.normal, float4(input.normal, 0.0f)));
     output.tangent = normalize(mul(instanceData.world, float4(input.tangent, 0.0f)));
     output.uv = input.uv;
+    const float3 previousWorldPos = mul(instanceData.previousWorld, float4(input.position, 1.0f));
+    output.previousClip = mul(float4(previousWorldPos, 1.0f), sceneInfoCB.previousViewProjection);
     return output;
 }
 
@@ -62,5 +67,7 @@ GBufferRenderTargets PSMain(PSInput input) {
     output.Albedo = albedo;
     output.Normal = float4(normal * 0.5f + 0.5f, 0.0f);
     output.RoughnessMetallic = roughnessMetallic;
+    const float2 pixelUV = input.position.xy / float2(sceneInfoCB.screenResolution);
+    output.MotionVectors = ComputeMotionVector(pixelUV, sceneInfoCB.jitterNDC, input.previousClip);
     return output;
 }

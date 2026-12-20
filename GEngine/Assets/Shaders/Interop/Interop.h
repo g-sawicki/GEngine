@@ -21,7 +21,14 @@ using int3 = DirectX::XMINT3;
 using int4 = DirectX::XMINT4;
 
 #define row_major
+#define INTEROP_CONSTANT inline constexpr
+
+#else
+
+#define INTEROP_CONSTANT static const
 
 #endif // __cplusplus
+
+INTEROP_CONSTANT float kHalfMax = 65504.0f;
 
 #endif // SHADER_INTEROP_H

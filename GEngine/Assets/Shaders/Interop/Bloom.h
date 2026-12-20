@@ -3,7 +3,7 @@
 
 #include "Interop.h"
 
-static const uint32_t kMaxBloomOffset = 64;
+INTEROP_CONSTANT uint32_t kMaxBloomOffset = 64;
 
 struct BloomConstants {
     uint32_t InputIndex;

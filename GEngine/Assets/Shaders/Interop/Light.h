@@ -3,8 +3,8 @@
 
 #include "Interop.h"
 
-static const uint32_t kMaxCascades = 4;
-static const uint32_t kMaxLights = 16;
+INTEROP_CONSTANT uint32_t kMaxCascades = 4;
+INTEROP_CONSTANT uint32_t kMaxLights = 16;
 
 enum LightType : uint32_t {
     Directional = 0,

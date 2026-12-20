@@ -4,13 +4,12 @@
 
 #include "Graphics/D3D12/D3D12Common.hpp"
 #include "Graphics/D3D12/Shader.hpp"
-#include "Interop/GBuffer.h"
 
 namespace GEngine::RenderPass {
 
-GBufferPass::GBufferPass(Device& device, const GBufferFormats& gBufferFormats, DXGI_FORMAT depthFormat)
+GBufferPass::GBufferPass(Device& device, DXGI_FORMAT depthFormat)
     : m_RootSignature(CreateRootSignature(device)),
-      m_PipelineState(CreatePipelineState(device, m_RootSignature, gBufferFormats, depthFormat)) {}
+      m_PipelineState(CreatePipelineState(device, m_RootSignature, depthFormat)) {}
 
 RootSignature GBufferPass::CreateRootSignature(Device& device) {
     CD3DX12_ROOT_PARAMETER1 rootParams[2]{};
@@ -55,7 +54,7 @@ RootSignature GBufferPass::CreateRootSignature(Device& device) {
 }
 
 PipelineState GBufferPass::CreatePipelineState(Device& device, const RootSignature& rootSignature,
-                                               const GBufferFormats& gBufferFormats, const DXGI_FORMAT depthFormat) {
+                                               const DXGI_FORMAT depthFormat) {
     D3D12_INPUT_ELEMENT_DESC inputLayout[] = {
         {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
          D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
@@ -80,45 +79,38 @@ PipelineState GBufferPass::CreatePipelineState(Device& device, const RootSignatu
         .DepthStencilState = CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT),
         .InputLayout = {inputLayout, static_cast<UINT>(std::size(inputLayout))},
         .PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
-        .NumRenderTargets = 3,
-        .RTVFormats = {gBufferFormats.AlbedoFormat, gBufferFormats.NormalFormat,
-                       gBufferFormats.RoughnessMetallicFormat},
+        .NumRenderTargets = static_cast<UINT>(kGBufferTargetCount),
         .DSVFormat = depthFormat,
         .SampleDesc = {.Count = 1, .Quality = 0},
     };
+    std::ranges::transform(kGBufferTargets, psoDesc.RTVFormats, &GBufferTargetInfo::Format);
 
     return PipelineState(device, psoDesc);
 }
 
 void GBufferPass::OnRender(CommandList& commandList, const GBufferTextures& gBufferTextures,
-                           const Texture& depthTexture, const Buffer& sceneInfoCB,
-                           std::span<const MeshBatch> batches) {
+                           const Texture& depthTexture, const Buffer& sceneInfoCB, std::span<const MeshBatch> batches) {
     auto* cmdList = commandList.GetHandle();
 
-    cmdList->ClearRenderTargetView(gBufferTextures.AlbedoTexture.GetRtvHandle(),
-                                   gBufferTextures.AlbedoTexture.GetDesc().ClearValue.Color, 0, nullptr);
-    cmdList->ClearRenderTargetView(gBufferTextures.NormalTexture.GetRtvHandle(),
-                                   gBufferTextures.NormalTexture.GetDesc().ClearValue.Color, 0, nullptr);
-    cmdList->ClearRenderTargetView(gBufferTextures.RoughnessMetallicTexture.GetRtvHandle(),
-                                   gBufferTextures.RoughnessMetallicTexture.GetDesc().ClearValue.Color, 0, nullptr);
+    std::array<D3D12_CPU_DESCRIPTOR_HANDLE, kGBufferTargetCount> renderTargetViews{};
+    for (size_t i{}; i < kGBufferTargetCount; ++i) {
+        const Texture& target = gBufferTextures.Targets[i];
+        renderTargetViews[i] = target.GetRtvHandle();
+        cmdList->ClearRenderTargetView(renderTargetViews[i], target.GetDesc().ClearValue.Color, 0, nullptr);
+    }
     cmdList->ClearDepthStencilView(depthTexture.GetDsvHandle(), D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
 
     D3D12_VIEWPORT viewport{0.0f,
                             0.0f,
-                            static_cast<float>(gBufferTextures.AlbedoTexture.GetDesc().Width),
-                            static_cast<float>(gBufferTextures.AlbedoTexture.GetDesc().Height),
+                            static_cast<float>(gBufferTextures[GBufferTarget::Albedo].GetDesc().Width),
+                            static_cast<float>(gBufferTextures[GBufferTarget::Albedo].GetDesc().Height),
                             0.0f,
                             1.0f};
-    D3D12_RECT scissorRect{0, 0, static_cast<LONG>(gBufferTextures.AlbedoTexture.GetDesc().Width),
-                           static_cast<LONG>(gBufferTextures.AlbedoTexture.GetDesc().Height)};
+    D3D12_RECT scissorRect{0, 0, static_cast<LONG>(gBufferTextures[GBufferTarget::Albedo].GetDesc().Width),
+                           static_cast<LONG>(gBufferTextures[GBufferTarget::Albedo].GetDesc().Height)};
     cmdList->RSSetViewports(1, &viewport);
     cmdList->RSSetScissorRects(1, &scissorRect);
 
-    std::array<D3D12_CPU_DESCRIPTOR_HANDLE, 3> renderTargetViews{
-        gBufferTextures.AlbedoTexture.GetRtvHandle(),
-        gBufferTextures.NormalTexture.GetRtvHandle(),
-        gBufferTextures.RoughnessMetallicTexture.GetRtvHandle(),
-    };
     const D3D12_CPU_DESCRIPTOR_HANDLE depthDsv = depthTexture.GetDsvHandle();
     cmdList->OMSetRenderTargets(static_cast<UINT>(renderTargetViews.size()), renderTargetViews.data(), FALSE,
                                 &depthDsv);

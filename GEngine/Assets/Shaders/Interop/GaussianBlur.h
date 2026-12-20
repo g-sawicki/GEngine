@@ -3,7 +3,7 @@
 
 #include "Interop.h"
 
-static const uint32_t kMaxOffset = 64;
+INTEROP_CONSTANT uint32_t kMaxOffset = 64;
 
 struct GaussianBlurConstants {
     uint32_t InputIndex;

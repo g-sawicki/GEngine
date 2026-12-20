@@ -19,4 +19,18 @@ float2 GetCenterBiasedUV(uint2 pixelCoord, uint2 resolution) {
     return (float2(pixelCoord) + 0.5f) / float2(resolution);
 }
 
+float2 UVToNDC(float2 uv) {
+    return float2(uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f);
+}
+
+float2 NDCToUV(float2 ndc) {
+    return float2(ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f);
+}
+
+float2 ComputeMotionVector(float2 pixelUV, float2 jitterNDC, float4 previousClip) {
+    const float2 currentNDC = UVToNDC(pixelUV) - jitterNDC;
+    const float2 previousNDC = previousClip.xy / previousClip.w;
+    return NDCToUV(currentNDC) - NDCToUV(previousNDC);
+}
+
 #endif // SHADER_MATH_H

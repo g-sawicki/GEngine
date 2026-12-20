@@ -20,7 +20,7 @@ PSInput VSMain(VSInput input) {
 
     PSInput output;
     output.worldDir = worldDir;
-    output.position = mul(float4(mul(worldDir, (float3x3)sceneInfoCB.view), 1.0f), sceneInfoCB.projection);
+    output.position = mul(float4(mul(worldDir, (float3x3)sceneInfoCB.view), 1.0f), sceneInfoCB.jitteredProjection);
     output.position.z = output.position.w; // lock the skybox to the far plane
     return output;
 }

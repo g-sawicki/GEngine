@@ -3,6 +3,8 @@
 
 #include "Interop.h"
 
+INTEROP_CONSTANT float kUnwrittenMotionVector = kHalfMax;
+
 struct GBufferConstants {
     uint32_t AlbedoIndex;
     uint32_t NormalIndex;

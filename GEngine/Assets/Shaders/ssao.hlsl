@@ -25,7 +25,7 @@ void SSAOCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     const float3 worldNormal = normalize(normalTexture[inputPixelCoord] * 2.0f - 1.0f);
     const float depth = depthTexture[inputPixelCoord];
 
-    const float3 viewPosition = DepthReprojection(depth, uv, sceneInfoCB.inverseProjection);
+    const float3 viewPosition = DepthReprojection(depth, uv, sceneInfoCB.inverseJitteredProjection);
 
     const float2 noiseUV = uv * resolution / float(kRandomVectorTextureSize);
     const float3 randomVector = randomVectorTexture.SampleLevel(wrapSampler, noiseUV, 0.0f);
@@ -42,12 +42,12 @@ void SSAOCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
         const float3 sampleOffset = mul(samplesDataCB.SampleOffsets[i].xyz, TBN);
         const float3 samplePosition = viewPosition + sampleOffset * constantsCB.SampleRadius;
 
-        float4 clipPosition = mul(float4(samplePosition, 1.0f), sceneInfoCB.projection);
+        float4 clipPosition = mul(float4(samplePosition, 1.0f), sceneInfoCB.jitteredProjection);
         clipPosition.xy /= clipPosition.w;
         float2 sampleUV = float2(clipPosition.x, -clipPosition.y) * 0.5f + 0.5f;
         const int2 samplePixel = int2(sampleUV * float2(sceneInfoCB.screenResolution));
         float sampleDepth = depthTexture.Load(int3(samplePixel, 0));
-        sampleDepth = DepthReprojection(sampleDepth, sampleUV, sceneInfoCB.inverseProjection).z;
+        sampleDepth = DepthReprojection(sampleDepth, sampleUV, sceneInfoCB.inverseJitteredProjection).z;
         float rangeCheck = smoothstep(0.0, 1.0, constantsCB.SampleRadius / abs(viewPosition.z - sampleDepth));
         occlusion += rangeCheck * step(sampleDepth, samplePosition.z);
     }

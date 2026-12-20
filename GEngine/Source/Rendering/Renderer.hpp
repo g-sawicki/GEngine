@@ -27,6 +27,7 @@
 #include "Rendering/RenderPass/FxaaPass.hpp"
 #include "Rendering/RenderPass/GBufferPass.hpp"
 #include "Rendering/RenderPass/GaussianBlurPass.hpp"
+#include "Rendering/RenderPass/MotionVectorsResolvePass.hpp"
 #include "Rendering/RenderPass/SSAOPass.hpp"
 #include "Rendering/RenderPass/ShadowPass.hpp"
 #include "Rendering/RenderPass/ToneMapPass.hpp"
@@ -36,6 +37,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <span>
 #include <unordered_map>
 #include <vector>
@@ -97,6 +99,20 @@ class Renderer {
     [[nodiscard]] bool IsVSyncEnabled() const noexcept { return m_SwapChain.IsVSyncEnabled(); }
 
   private:
+    struct CameraState {
+        DirectX::XMFLOAT4X4 ViewProjection;
+        DirectX::XMFLOAT3 Position;
+    };
+
+    struct ViewHistory {
+        std::optional<CameraState> PreviousCamera;
+    };
+
+    struct TransformHistory {
+        std::unordered_map<Entity, DirectX::XMFLOAT3X4> CurrentWorlds;
+        std::unordered_map<Entity, DirectX::XMFLOAT3X4> PreviousWorlds;
+    };
+
     struct FrameResource {
         Microsoft::WRL::ComPtr<ID3D12CommandAllocator> CommandAllocator;
         std::unique_ptr<CommandList> CommandList;
@@ -161,6 +177,7 @@ class Renderer {
     RenderPass::ShadowPass m_ShadowPass;
     RenderPass::ForwardLightingPass m_ForwardLightingPass;
     RenderPass::GBufferPass m_GBufferPass;
+    RenderPass::MotionVectorsResolvePass m_MotionVectorsResolvePass;
     RenderPass::SSAOPass m_SSAOPass;
     RenderPass::GaussianBlurPass m_GaussianBlurPass;
     RenderPass::DeferredLightingPass m_DeferredLightingPass;
@@ -173,8 +190,8 @@ class Renderer {
 
     RenderLists m_RenderLists;
 
-    std::unordered_map<Entity, DirectX::XMFLOAT3X4> m_CurrentWorlds;
-    std::unordered_map<Entity, DirectX::XMFLOAT3X4> m_PreviousWorlds;
+    ViewHistory m_ViewHistory;
+    TransformHistory m_TransformHistory;
 
     uint64_t m_FrameIndex{};
 };

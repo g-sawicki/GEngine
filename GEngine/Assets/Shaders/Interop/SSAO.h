@@ -3,8 +3,8 @@
 
 #include "Interop.h"
 
-static const uint32_t kMaxSamples = 16;
-static const uint32_t kRandomVectorTextureSize = 4;
+INTEROP_CONSTANT uint32_t kMaxSamples = 16;
+INTEROP_CONSTANT uint32_t kRandomVectorTextureSize = 4;
 
 struct SSAOConstants {
     uint32_t NormalIndex;

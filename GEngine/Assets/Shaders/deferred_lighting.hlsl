@@ -38,7 +38,7 @@ void DeferredLightingCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     material.roughness = roughnessMetallic.r;
     material.metallic = roughnessMetallic.g;
 
-    float3 worldPos = DepthReprojection(depth, uv, sceneInfoCB.inverseViewProjection);
+    float3 worldPos = DepthReprojection(depth, uv, sceneInfoCB.inverseJitteredViewProjection);
 
     float3 V = normalize(sceneInfoCB.cameraPosition - worldPos);
 

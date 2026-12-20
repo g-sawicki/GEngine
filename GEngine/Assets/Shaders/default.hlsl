@@ -31,7 +31,7 @@ PSInput VSMain(VSInput input, uint instanceId : SV_InstanceID) {
     const float3 worldPos = mul(instanceData.world, float4(input.position, 1.0f));
 
     PSInput output;
-    output.position = mul(float4(worldPos, 1.0f), sceneInfoCB.viewProjection);
+    output.position = mul(float4(worldPos, 1.0f), sceneInfoCB.jitteredViewProjection);
     output.uv = input.uv;
     output.worldPos = worldPos;
     output.tangent = normalize(mul(instanceData.world, float4(input.tangent, 0.0f)));

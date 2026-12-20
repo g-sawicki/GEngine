@@ -3,18 +3,22 @@
 
 #include "Interop.h"
 
-static const uint32_t kInvalidBindlessIndex = 0xFFFFFFFF;
+INTEROP_CONSTANT uint32_t kInvalidBindlessIndex = 0xFFFFFFFF;
 
 struct SceneInfo {
-    row_major float4x4 viewProjection;
     row_major float4x4 view;
-    row_major float4x4 projection;
-    row_major float4x4 inverseViewProjection;
-    row_major float4x4 inverseProjection;
+    row_major float4x4 viewProjection;
+    row_major float4x4 previousViewProjection;
+    row_major float4x4 jitteredProjection;
+    row_major float4x4 jitteredViewProjection;
+    row_major float4x4 inverseJitteredProjection;
+    row_major float4x4 inverseJitteredViewProjection;
     float3 cameraPosition;
     float pad0;
-    float3 cameraForward;
+    float3 previousCameraPosition;
     float pad1;
+    float3 cameraForward;
+    float pad2;
     uint2 screenResolution;
     uint32_t lightCount;
     uint32_t lightIndex;
@@ -22,6 +26,8 @@ struct SceneInfo {
     uint32_t instanceDataIndex;
     uint32_t instanceDataOffset;
     uint32_t pad4;
+    float2 jitterNDC;
+    float2 pad5;
 };
 
 struct InstanceData {
