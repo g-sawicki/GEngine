@@ -27,6 +27,7 @@ struct SceneInfo {
 struct InstanceData {
     row_major float3x4 world;
     row_major float3x4 normal;
+    row_major float3x4 previousWorld;
 };
 
 #endif // SHADER_INTEROP_COMMON_H

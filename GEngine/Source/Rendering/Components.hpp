@@ -44,6 +44,7 @@ struct RenderInstance {
     MaterialGPU Material{};
     DirectX::XMFLOAT3X4 World{};
     DirectX::XMFLOAT3X4 Normal{};
+    DirectX::XMFLOAT3X4 PreviousWorld{};
     DirectX::BoundingBox BoundingBox{};
     bool ShadowCaster{true};
 };

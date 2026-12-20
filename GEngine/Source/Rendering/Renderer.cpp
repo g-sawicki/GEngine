@@ -339,6 +339,8 @@ void Renderer::UploadSceneData(const Scene& scene, const CascadedShadowMapsData&
 
 void Renderer::GatherRenderInstances(const Scene& scene, std::vector<RenderInstance>& instances) {
     instances.clear();
+    std::swap(m_PreviousWorlds, m_CurrentWorlds);
+    m_CurrentWorlds.clear();
     for (const auto& [entity, modelComponent] : scene.GetEntityRegistry().View<ModelComponent>()) {
         if (!modelComponent.Model.IsValid())
             continue;
@@ -357,6 +359,10 @@ void Renderer::GatherRenderInstances(const Scene& scene, std::vector<RenderInsta
         DirectX::XMStoreFloat3x4(&world, worldMatrix);
         DirectX::XMStoreFloat3x4(&normal, normalMatrix);
 
+        const auto previousIt = m_PreviousWorlds.find(entity);
+        const DirectX::XMFLOAT3X4 previousWorld = previousIt != m_PreviousWorlds.end() ? previousIt->second : world;
+        m_CurrentWorlds.emplace(entity, world);
+
         for (const GpuMesh& mesh : gpuModel->Meshes) {
             DirectX::BoundingBox worldBounds;
             mesh.Geometry.BoundingBox.Transform(worldBounds, worldMatrix);
@@ -366,6 +372,7 @@ void Renderer::GatherRenderInstances(const Scene& scene, std::vector<RenderInsta
                 .Material = mesh.Material,
                 .World = world,
                 .Normal = normal,
+                .PreviousWorld = previousWorld,
                 .BoundingBox = worldBounds,
                 .ShadowCaster = modelComponent.ShadowCaster,
             });
@@ -396,7 +403,8 @@ void Renderer::BuildMeshBatches(std::span<const RenderInstance> instances, const
                 .InstanceCount = 0,
             });
         }
-        gpuInstances.push_back({.world = instance.World, .normal = instance.Normal});
+        gpuInstances.push_back(
+            {.world = instance.World, .normal = instance.Normal, .previousWorld = instance.PreviousWorld});
         ++batches.back().InstanceCount;
     }
 }

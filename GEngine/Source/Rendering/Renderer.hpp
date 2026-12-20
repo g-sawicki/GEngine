@@ -37,6 +37,7 @@
 #include <array>
 #include <memory>
 #include <span>
+#include <unordered_map>
 #include <vector>
 
 namespace GEngine {
@@ -171,6 +172,9 @@ class Renderer {
     SkyboxRenderer m_SkyboxRenderer;
 
     RenderLists m_RenderLists;
+
+    std::unordered_map<Entity, DirectX::XMFLOAT3X4> m_CurrentWorlds;
+    std::unordered_map<Entity, DirectX::XMFLOAT3X4> m_PreviousWorlds;
 
     uint64_t m_FrameIndex{};
 };
