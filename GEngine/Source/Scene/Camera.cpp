@@ -134,6 +134,17 @@ DirectX::XMMATRIX Camera::GetViewProjectionMatrix() const {
     return DirectX::XMMatrixMultiply(GetViewMatrix(), GetProjectionMatrix());
 }
 
+DirectX::XMMATRIX Camera::GetJitteredProjectionMatrix(const DirectX::XMFLOAT2 offsetNDC) const {
+    DirectX::XMFLOAT4X4 m;
+    DirectX::XMStoreFloat4x4(&m, GetProjectionMatrix());
+    // Perspective: row 2 is scaled by view z (= w), so the offset survives the divide.
+    // Orthographic: w = 1, so row 3 adds it as a plain translation.
+    const int row = m_ProjectionType == ProjectionType::Perspective ? 2 : 3;
+    m.m[row][0] += offsetNDC.x;
+    m.m[row][1] += offsetNDC.y;
+    return DirectX::XMLoadFloat4x4(&m);
+}
+
 void Camera::UpdateViewMatrix() const {
     const DirectX::XMVECTOR position = DirectX::XMLoadFloat3(&m_Position);
     DirectX::XMVECTOR forward, up;

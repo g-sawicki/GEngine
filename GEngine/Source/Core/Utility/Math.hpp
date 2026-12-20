@@ -28,4 +28,15 @@ constexpr T RoundUp(T number, T multiple) {
     return DivideRoundUp(number, multiple) * multiple;
 }
 
+constexpr float Halton(uint32_t index, const uint32_t base) {
+    float f = 1.0f;
+    float r = 0.0f;
+    while (index > 0) {
+        f /= static_cast<float>(base);
+        r += f * static_cast<float>(index % base);
+        index /= base;
+    }
+    return r;
+}
+
 } // namespace GEngine

@@ -11,7 +11,6 @@
 namespace GEngine::RenderPass {
 
 struct FxaaSettings {
-    bool Enabled{true};
     float Subpix{0.75f};
     float EdgeThreshold{0.166f};
     float EdgeThresholdMin{0.0833f};

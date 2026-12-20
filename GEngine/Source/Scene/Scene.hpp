@@ -14,7 +14,6 @@
 #include <optional>
 #include <vector>
 
-struct SceneInfo;
 struct LightData;
 struct CascadedShadowMapsData;
 
@@ -57,7 +56,6 @@ class Scene {
 
     CascadedShadowMapsData GetCascadedShadowMapsData() const noexcept;
     std::vector<LightData> GetLightData() const;
-    SceneInfo GetSceneInfo() const noexcept;
 
     [[nodiscard]] ComponentRegistry& GetEntityRegistry() noexcept { return m_EntityRegistry; }
     [[nodiscard]] const ComponentRegistry& GetEntityRegistry() const noexcept { return m_EntityRegistry; }

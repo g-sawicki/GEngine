@@ -3,7 +3,6 @@
 #include "Scene.hpp"
 
 #include "Core/Log.hpp"
-#include "Interop/Common.h"
 #include "Interop/Light.h"
 #include "Rendering/CascadedShadowMaps.hpp"
 #include "Scene/ModelLoader.hpp"
@@ -18,23 +17,6 @@ namespace GEngine {
 Camera& Scene::CreateCamera(const PerspectiveDesc& desc) {
     m_Camera = Camera(desc);
     return m_Camera;
-}
-
-SceneInfo Scene::GetSceneInfo() const noexcept {
-    SceneInfo sceneInfo{
-        .cameraPosition = m_Camera.GetPosition(),
-        .cameraForward = m_Camera.GetForward(),
-    };
-    DirectX::XMStoreFloat4x4(&sceneInfo.viewProjection, m_Camera.GetViewProjectionMatrix());
-    DirectX::XMStoreFloat4x4(&sceneInfo.view, m_Camera.GetViewMatrix());
-    DirectX::XMStoreFloat4x4(&sceneInfo.projection, m_Camera.GetProjectionMatrix());
-    DirectX::XMStoreFloat4x4(
-        &sceneInfo.inverseViewProjection,
-        DirectX::XMMatrixInverse(nullptr,
-                                 m_Camera.GetViewProjectionMatrix())); // TODO: call GetViewProjectionMatrix once
-    DirectX::XMStoreFloat4x4(&sceneInfo.inverseProjection,
-                             DirectX::XMMatrixInverse(nullptr, m_Camera.GetProjectionMatrix()));
-    return sceneInfo;
 }
 
 CascadedShadowMapsData Scene::GetCascadedShadowMapsData() const noexcept {

@@ -46,13 +46,29 @@ enum class RenderMode : uint8_t {
     Deferred,
 };
 
+enum class AntiAliasingMode : uint8_t {
+    None,
+    Fxaa,
+    Taa,
+};
+
+struct TaaSettings {
+    uint32_t JitterSampleCount{8};
+};
+
+struct AntiAliasingSettings {
+    AntiAliasingMode Mode{AntiAliasingMode::Fxaa};
+    RenderPass::FxaaSettings Fxaa{};
+    TaaSettings Taa{};
+};
+
 struct RendererSettings {
     RenderMode Mode{RenderMode::Deferred};
     RenderPass::SSAOSettings SSAO{};
     RenderPass::GaussianBlurSettings SSAOBlur{};
     RenderPass::BloomSettings Bloom{};
     RenderPass::ToneMapSettings ToneMapping{};
-    RenderPass::FxaaSettings Fxaa{};
+    AntiAliasingSettings AntiAliasing{};
 };
 
 class Renderer {
@@ -112,8 +128,9 @@ class Renderer {
     void CreateRenderTargets(uint32_t width, uint32_t height);
 
     void UpdateGpuScene(const Scene& scene, const AssetManager& assetManager);
-    void UploadSceneData(const Scene& scene, const CascadedShadowMapsData& cascades, uint32_t instanceDataOffset,
-                         FrameResource& frame);
+    [[nodiscard]] DirectX::XMFLOAT2 ComputeJitterNDC() const;
+    void UploadSceneData(const Scene& scene, const CascadedShadowMapsData& cascades, DirectX::XMFLOAT2 jitterNDC,
+                         uint32_t instanceDataOffset, FrameResource& frame);
     void GatherRenderInstances(const Scene& scene, std::vector<RenderInstance>& instances);
     void BuildMeshBatches(std::span<const RenderInstance> instances, const VisibleItems& visibleItems,
                           std::vector<MeshBatch>& batches);
@@ -154,6 +171,8 @@ class Renderer {
     SkyboxRenderer m_SkyboxRenderer;
 
     RenderLists m_RenderLists;
+
+    uint64_t m_FrameIndex{};
 };
 
 } // namespace GEngine

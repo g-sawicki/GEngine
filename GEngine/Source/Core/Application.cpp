@@ -95,13 +95,31 @@ void Application::BuildRendererUI() {
     ImGui::SliderFloat("Radius", &settings.SSAO.SampleRadius, 0.01f, 1.0f, "%.3f");
     ImGui::EndDisabled();
 
-    ImGui::SeparatorText("FXAA");
-    ImGui::Checkbox("Enabled", &settings.Fxaa.Enabled);
-    ImGui::BeginDisabled(!settings.Fxaa.Enabled);
-    ImGui::SliderFloat("Subpixel", &settings.Fxaa.Subpix, 0.0f, 1.0f);
-    ImGui::SliderFloat("Edge threshold", &settings.Fxaa.EdgeThreshold, 0.063f, 0.333f);
-    ImGui::SliderFloat("Edge threshold min", &settings.Fxaa.EdgeThresholdMin, 0.0312f, 0.0833f);
-    ImGui::EndDisabled();
+    ImGui::SeparatorText("Anti-aliasing");
+    AntiAliasingSettings& antiAliasing = settings.AntiAliasing;
+    if (ImGui::RadioButton("None", antiAliasing.Mode == AntiAliasingMode::None))
+        antiAliasing.Mode = AntiAliasingMode::None;
+    ImGui::SameLine();
+    if (ImGui::RadioButton("FXAA", antiAliasing.Mode == AntiAliasingMode::Fxaa))
+        antiAliasing.Mode = AntiAliasingMode::Fxaa;
+    ImGui::SameLine();
+    if (ImGui::RadioButton("TAA", antiAliasing.Mode == AntiAliasingMode::Taa))
+        antiAliasing.Mode = AntiAliasingMode::Taa;
+
+    if (antiAliasing.Mode == AntiAliasingMode::Fxaa) {
+        ImGui::SliderFloat("Subpixel", &antiAliasing.Fxaa.Subpix, 0.0f, 1.0f);
+        ImGui::SliderFloat("Edge threshold", &antiAliasing.Fxaa.EdgeThreshold, 0.063f, 0.333f);
+        ImGui::SliderFloat("Edge threshold min", &antiAliasing.Fxaa.EdgeThresholdMin, 0.0312f, 0.0833f);
+    } else if (antiAliasing.Mode == AntiAliasingMode::Taa) {
+        ImGui::TextUnformatted("Jitter samples");
+        ImGui::SameLine();
+        if (ImGui::RadioButton("8", antiAliasing.Taa.JitterSampleCount == 8))
+            antiAliasing.Taa.JitterSampleCount = 8;
+        ImGui::SameLine();
+        if (ImGui::RadioButton("16", antiAliasing.Taa.JitterSampleCount == 16))
+            antiAliasing.Taa.JitterSampleCount = 16;
+    }
+
     ImGui::End();
 }
 

@@ -290,9 +290,38 @@ void Renderer::UpdateGpuScene(const Scene& scene, const AssetManager& assetManag
     m_SkyboxRenderer.Update(scene.GetSkybox());
 }
 
+DirectX::XMFLOAT2 Renderer::ComputeJitterNDC() const {
+    if (m_Settings.AntiAliasing.Mode != AntiAliasingMode::Taa)
+        return {};
+
+    const uint32_t sampleCount = m_Settings.AntiAliasing.Taa.JitterSampleCount;
+    const uint32_t haltonIndex = static_cast<uint32_t>(m_FrameIndex % sampleCount) + 1;
+    const float jitterX = Halton(haltonIndex, 2) - 0.5f;
+    const float jitterY = Halton(haltonIndex, 3) - 0.5f;
+    return {
+        2.0f * jitterX / static_cast<float>(m_SwapChain.GetWidth()),
+        -2.0f * jitterY / static_cast<float>(m_SwapChain.GetHeight()),
+    };
+}
+
 void Renderer::UploadSceneData(const Scene& scene, const CascadedShadowMapsData& cascades,
-                               const uint32_t instanceDataOffset, FrameResource& frame) {
-    SceneInfo sceneInfo = scene.GetSceneInfo();
+                               const DirectX::XMFLOAT2 jitterNDC, const uint32_t instanceDataOffset,
+                               FrameResource& frame) {
+    const Camera& camera = scene.GetActiveCamera();
+    const DirectX::XMMATRIX view = camera.GetViewMatrix();
+    const DirectX::XMMATRIX projection = camera.GetJitteredProjectionMatrix(jitterNDC);
+    const DirectX::XMMATRIX viewProjection = DirectX::XMMatrixMultiply(view, projection);
+
+    SceneInfo sceneInfo{
+        .cameraPosition = camera.GetPosition(),
+        .cameraForward = camera.GetForward(),
+    };
+    DirectX::XMStoreFloat4x4(&sceneInfo.view, view);
+    DirectX::XMStoreFloat4x4(&sceneInfo.projection, projection);
+    DirectX::XMStoreFloat4x4(&sceneInfo.viewProjection, viewProjection);
+    DirectX::XMStoreFloat4x4(&sceneInfo.inverseViewProjection, DirectX::XMMatrixInverse(nullptr, viewProjection));
+    DirectX::XMStoreFloat4x4(&sceneInfo.inverseProjection, DirectX::XMMatrixInverse(nullptr, projection));
+
     sceneInfo.screenResolution.x = m_SwapChain.GetWidth();
     sceneInfo.screenResolution.y = m_SwapChain.GetHeight();
     sceneInfo.irradianceIndex = m_SkyboxRenderer.GetIrradianceSrvIndex();
@@ -394,6 +423,7 @@ void Renderer::Render(const Scene& scene, const AssetManager& assetManager, UI::
     ID3D12GraphicsCommandList4* cmdList{frame.CommandList->GetHandle()};
 
     const CascadedShadowMapsData cascades = scene.GetCascadedShadowMapsData();
+    const DirectX::XMFLOAT2 jitterNDC = ComputeJitterNDC();
 
     frame.TransientLinearAllocator->Reset();
 
@@ -412,7 +442,7 @@ void Renderer::Render(const Scene& scene, const AssetManager& assetManager, UI::
                          m_RenderLists.CascadeBatches[cascadeIndex]);
     }
     const uint32_t instanceDataOffset = UploadInstanceData(frame);
-    UploadSceneData(scene, cascades, instanceDataOffset, frame);
+    UploadSceneData(scene, cascades, jitterNDC, instanceDataOffset, frame);
 
     const std::span<const std::vector<MeshBatch>> cascadeBatches{m_RenderLists.CascadeBatches.data(),
                                                                  m_RenderLists.ShadowCascades.Count};
@@ -543,7 +573,7 @@ void Renderer::Render(const Scene& scene, const AssetManager& assetManager, UI::
                            D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
         // Tone mapping, into the LDR texture when FXAA runs after it
-        const bool fxaaEnabled = m_Settings.Fxaa.Enabled;
+        const bool fxaaEnabled = m_Settings.AntiAliasing.Mode == AntiAliasingMode::Fxaa;
         if (fxaaEnabled) {
             TransitionResource(cmdList, m_LdrTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
                                D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
@@ -561,7 +591,7 @@ void Renderer::Render(const Scene& scene, const AssetManager& assetManager, UI::
 
             m_FxaaPass.Dispatch(*frame.CommandList, m_LdrTexture.GetSrvIndex(), m_PresentTarget.GetUavIndex(),
                                 *frame.SceneInfoConstantBuffer, m_SwapChain.GetWidth(), m_SwapChain.GetHeight(),
-                                m_Settings.Fxaa);
+                                m_Settings.AntiAliasing.Fxaa);
         }
     }
 
@@ -592,6 +622,7 @@ void Renderer::Render(const Scene& scene, const AssetManager& assetManager, UI::
     ThrowIfFailed(m_SwapChain.Present());
 
     frame.FenceValue = m_Fence.Signal(m_CommandQueue.GetHandle());
+    ++m_FrameIndex;
 }
 
 } // namespace GEngine
