@@ -1,5 +1,15 @@
 #pragma once
 
+namespace GEngine {
+
+#if defined(NDEBUG)
+inline constexpr bool IS_DEBUG_BUILD{false};
+#else
+inline constexpr bool IS_DEBUG_BUILD{true};
+#endif
+
+} // namespace GEngine
+
 #define GE_DEFAULT_MOVE(ClassName)                                                                                     \
     ClassName(ClassName&&) noexcept = default;                                                                         \
     ClassName& operator=(ClassName&&) noexcept = default;

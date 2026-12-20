@@ -11,6 +11,10 @@ struct Argument {
     const wchar_t* name;
 };
 
+[[nodiscard]] inline bool IsNegatedSwitch(const wchar_t* token, const wchar_t* name) noexcept {
+    return ::wcsncmp(name, L"--", 2) == 0 && ::wcsncmp(token, L"--no-", 5) == 0 && ::wcscmp(token + 5, name + 2) == 0;
+}
+
 /// Parse command line arguments.
 inline void Parse(std::span<const Argument> args) {
     int argc;
@@ -34,14 +38,15 @@ inline void Parse(std::span<const Argument> args) {
 
     for (int i{}; i < argc; ++i) {
         for (const Argument& arg : args) {
-            if (::wcscmp(argv[i], arg.name) != 0)
+            const bool negated{std::holds_alternative<bool*>(arg.pVar) && IsNegatedSwitch(argv[i], arg.name)};
+            if (!negated && ::wcscmp(argv[i], arg.name) != 0)
                 continue;
 
             std::visit(
                 [&](auto* param) {
                     using T = std::decay_t<decltype(*param)>;
                     if constexpr (std::is_same_v<T, bool>) {
-                        *param = true;
+                        *param = !negated;
                     } else {
                         if (i + 1 < argc) {
                             if constexpr (std::is_same_v<T, int>) {

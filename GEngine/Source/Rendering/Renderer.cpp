@@ -132,8 +132,8 @@ constexpr size_t kTransientLinearAllocatorSize = 16 * 1024 * 1024;
 
 } // namespace
 
-Renderer::Renderer(HWND hwnd, uint32_t width, uint32_t height, bool useWarp, uint32_t shadowMapSize)
-    : m_Device(useWarp), m_CommandQueue(m_Device, D3D12_COMMAND_LIST_TYPE_DIRECT), m_Fence(m_Device),
+Renderer::Renderer(HWND hwnd, uint32_t width, uint32_t height, const DeviceDesc& deviceDesc, uint32_t shadowMapSize)
+    : m_Device(deviceDesc), m_CommandQueue(m_Device, D3D12_COMMAND_LIST_TYPE_DIRECT), m_Fence(m_Device),
       m_SwapChain(m_Device, hwnd, m_CommandQueue, width, height, SwapChain::NumFrames), m_UploadEngine(m_Device),
       m_GpuResources(m_Device, m_UploadEngine), m_FrameResources(CreateFrameResources()),
       m_HdrTexture(Texture(m_Device, HdrTargetDesc(width, height))),
@@ -238,16 +238,6 @@ std::unique_ptr<UI::ImGuiRendererBackend> Renderer::CreateUiRendererBackend() {
     return std::make_unique<UI::ImGuiD3D12RendererBackend>(m_Device, m_CommandQueue,
                                                            m_Device.GetShaderResourceDescriptorHeap(),
                                                            SwapChain::NumFrames, SwapChain::BackBufferFormat);
-}
-
-void Renderer::ReportLiveObjects() {
-#if defined(_DEBUG)
-    ComPtr<IDXGIDebug1> dxgiDebug;
-    if (SUCCEEDED(DXGIGetDebugInterface1(0, IID_PPV_ARGS(&dxgiDebug)))) {
-        dxgiDebug->ReportLiveObjects(DXGI_DEBUG_ALL,
-                                     DXGI_DEBUG_RLO_FLAGS(DXGI_DEBUG_RLO_SUMMARY | DXGI_DEBUG_RLO_IGNORE_INTERNAL));
-    }
-#endif
 }
 
 void Renderer::OnResize(uint32_t width, uint32_t height) {

@@ -2,14 +2,21 @@
 
 #include "Core/Utility/Defines.hpp"
 #include "DescriptorHeap.hpp"
+#include "DeviceDebug.hpp"
 
 namespace GEngine {
 
 class CommandList;
 
+struct DeviceDesc {
+    bool UseWARP{};
+    DeviceDebugOptions Debug{};
+};
+
 class Device {
   public:
-    explicit Device(bool useWarp);
+    explicit Device(const DeviceDesc& desc);
+    ~Device();
 
     GE_NO_COPY_NO_MOVE(Device)
 
@@ -21,14 +28,13 @@ class Device {
 
     [[nodiscard]] bool IsDeviceRemoved() const noexcept;
 
-    static void EnableDebugLayer();
-
     void SetDescriptorHeaps(CommandList& commandList);
 
   private:
-    static Microsoft::WRL::ComPtr<IDXGIFactory6> CreateDXGIFactory();
+    static Microsoft::WRL::ComPtr<IDXGIFactory6> CreateDXGIFactory(bool debug);
     static Microsoft::WRL::ComPtr<IDXGIAdapter4> GetAdapter(IDXGIFactory6* dxgiFactory, bool useWarp);
 
+    DeviceDebugOptions m_DebugOptions{};
     Microsoft::WRL::ComPtr<IDXGIFactory6> m_DxgiFactory;
     Microsoft::WRL::ComPtr<ID3D12Device8> m_Device;
 

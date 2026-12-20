@@ -76,14 +76,11 @@ struct RendererSettings {
 
 class Renderer {
   public:
-    Renderer(HWND hwnd, uint32_t width, uint32_t height, bool useWarp, uint32_t shadowMapSize);
+    Renderer(HWND hwnd, uint32_t width, uint32_t height, const DeviceDesc& deviceDesc, uint32_t shadowMapSize);
 
     GE_NO_COPY_NO_MOVE(Renderer)
 
     void Destroy();
-
-    /// Reports live DXGI objects. Debug builds only; call after the Renderer has been destroyed.
-    static void ReportLiveObjects();
 
     void Render(const Scene& scene, const AssetManager& assetManager, UI::Overlay* overlay);
     void OnResize(uint32_t width, uint32_t height);

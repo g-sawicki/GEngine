@@ -96,6 +96,8 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Source/Graphics/D3D12/DescriptorHeap.hpp"
     "Source/Graphics/D3D12/Device.cpp"
     "Source/Graphics/D3D12/Device.hpp"
+    "Source/Graphics/D3D12/DeviceDebug.cpp"
+    "Source/Graphics/D3D12/DeviceDebug.hpp"
     "Source/Graphics/D3D12/Fence.cpp"
     "Source/Graphics/D3D12/Fence.hpp"
     "Source/Graphics/D3D12/LinearAllocator.cpp"

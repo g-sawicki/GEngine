@@ -17,9 +17,10 @@ int Application::Run() {
     Log::Init();
     const HINSTANCE hInstance{::GetModuleHandle(nullptr)};
 
-    std::vector<CommandLine::Argument> args = {
-        {&m_UseWarp, L"--warp"},
+    std::vector<CommandLine::Argument> args{
+        {&m_DeviceDesc.UseWARP, L"--warp"},
     };
+    AppendDeviceDebugArguments(m_DeviceDesc.Debug, args);
     CommandLine::Parse(args);
 
     // Create the window.
@@ -31,8 +32,9 @@ int Application::Run() {
         [this](HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) { return HandleMessage(hwnd, msg, wp, lp); });
     m_Window->SetResizeCallback([this](uint32_t width, uint32_t height) { HandleResize(width, height); });
 
-    m_Renderer = std::make_unique<Renderer>(m_Window->GetHandle(), m_Window->GetClientWidth(),
-                                            m_Window->GetClientHeight(), m_UseWarp, m_Scene.GetShadowConfig().MapSize);
+    m_Renderer =
+        std::make_unique<Renderer>(m_Window->GetHandle(), m_Window->GetClientWidth(), m_Window->GetClientHeight(),
+                                   m_DeviceDesc, m_Scene.GetShadowConfig().MapSize);
     auto platformBackend = std::make_unique<UI::ImGuiWin32PlatformBackend>(m_Window->GetHandle());
     auto rendererBackend = m_Renderer->CreateUiRendererBackend();
     m_UiOverlay = std::make_unique<UI::ImGuiLayer>(std::move(platformBackend), std::move(rendererBackend));
@@ -72,7 +74,6 @@ int Application::Run() {
     OnDestroy();
 
     m_Renderer.reset();
-    Renderer::ReportLiveObjects();
 
     return result;
 }

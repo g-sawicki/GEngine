@@ -9,34 +9,9 @@ namespace GEngine {
 
 using namespace Microsoft::WRL;
 
-void Device::EnableDebugLayer() {
-#if defined(_DEBUG)
-    ComPtr<ID3D12Debug> debugInterface;
-    ThrowIfFailed(D3D12GetDebugInterface(IID_PPV_ARGS(&debugInterface)));
-    debugInterface->EnableDebugLayer();
-
-    // Enable GPU-Based Validation
-    ComPtr<ID3D12Debug3> debug3;
-    if (SUCCEEDED(debugInterface.As(&debug3))) {
-        debug3->SetEnableGPUBasedValidation(TRUE);
-    }
-
-    // Enable DRED auto-breadcrumbs and page-fault reporting
-    ComPtr<ID3D12DeviceRemovedExtendedDataSettings> dredSettings;
-    if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&dredSettings)))) {
-        dredSettings->SetAutoBreadcrumbsEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
-        dredSettings->SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
-    }
-#endif
-}
-
-ComPtr<IDXGIFactory6> Device::CreateDXGIFactory() {
+ComPtr<IDXGIFactory6> Device::CreateDXGIFactory(const bool debug) {
     ComPtr<IDXGIFactory6> dxgiFactory;
-    UINT createFactoryFlags{};
-#if defined(_DEBUG)
-    createFactoryFlags = DXGI_CREATE_FACTORY_DEBUG;
-#endif
-    ThrowIfFailed(CreateDXGIFactory2(createFactoryFlags, IID_PPV_ARGS(&dxgiFactory)));
+    ThrowIfFailed(CreateDXGIFactory2(debug ? DXGI_CREATE_FACTORY_DEBUG : 0u, IID_PPV_ARGS(&dxgiFactory)));
     return dxgiFactory;
 }
 
@@ -78,34 +53,27 @@ ComPtr<IDXGIAdapter4> Device::GetAdapter(IDXGIFactory6* dxgiFactory, bool useWar
     return selectedAdapter;
 }
 
-Device::Device(bool useWarp) : m_DxgiFactory(CreateDXGIFactory()) {
-    EnableDebugLayer();
-
-    ComPtr<IDXGIAdapter4> adapter = GetAdapter(m_DxgiFactory.Get(), useWarp);
+Device::Device(const DeviceDesc& desc)
+    : m_DebugOptions(EnableDeviceDebugFeatures(desc.Debug)),
+      m_DxgiFactory(CreateDXGIFactory(m_DebugOptions.DebugLayer)) {
+    ComPtr<IDXGIAdapter4> adapter = GetAdapter(m_DxgiFactory.Get(), desc.UseWARP);
     ThrowIfFailed(D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_12_1, IID_PPV_ARGS(&m_Device)));
+    ConfigureDeviceDebugMessages(m_Device.Get(), m_DebugOptions);
+    GE_CORE_INFO("D3D12 debug features: {}", ToString(m_DebugOptions));
 
     m_RtvDescriptorHeap = DescriptorHeap(*this, {D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 128, D3D12_DESCRIPTOR_HEAP_FLAG_NONE});
     m_DsvDescriptorHeap = DescriptorHeap(*this, {D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 32, D3D12_DESCRIPTOR_HEAP_FLAG_NONE});
     m_ShaderResourceDescriptorHeap = DescriptorHeap(
         *this, {D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 1024, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE});
+}
 
-#if defined(_DEBUG)
-    ComPtr<ID3D12InfoQueue> pInfoQueue;
-    if (SUCCEEDED(m_Device.As(&pInfoQueue))) {
-        pInfoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, TRUE);
-        pInfoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, TRUE);
-
-        D3D12_INFO_QUEUE_FILTER newFilter{};
-
-        static D3D12_MESSAGE_SEVERITY denySeverities[] = {
-            D3D12_MESSAGE_SEVERITY_INFO,
-        };
-        newFilter.DenyList.NumSeverities = static_cast<UINT>(std::size(denySeverities));
-        newFilter.DenyList.pSeverityList = denySeverities;
-
-        ThrowIfFailed(pInfoQueue->PushStorageFilter(&newFilter));
-    }
-#endif
+Device::~Device() {
+    m_RtvDescriptorHeap = DescriptorHeap{};
+    m_DsvDescriptorHeap = DescriptorHeap{};
+    m_ShaderResourceDescriptorHeap = DescriptorHeap{};
+    m_Device.Reset();
+    m_DxgiFactory.Reset();
+    ReportLiveObjects(m_DebugOptions);
 }
 
 bool Device::IsDeviceRemoved() const noexcept {
