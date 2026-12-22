@@ -119,6 +119,7 @@ void Application::BuildRendererUI() {
         ImGui::SameLine();
         if (ImGui::RadioButton("16", antiAliasing.Taa.JitterSampleCount == 16))
             antiAliasing.Taa.JitterSampleCount = 16;
+        ImGui::SliderFloat("Blend factor", &antiAliasing.Taa.BlendFactor, 0.02f, 0.5f);
     }
 
     ImGui::End();

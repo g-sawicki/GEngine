@@ -19,6 +19,7 @@ compile_shader("motion_vectors_resolve.hlsl" "MotionVectorsResolveCS" "cs_6_6" "
 compile_shader("skybox.hlsl" "VSMain" "vs_6_6" "skybox_vs.cso")
 compile_shader("skybox.hlsl" "PSMain" "ps_6_6" "skybox_ps.cso")
 compile_shader("ssao.hlsl" "SSAOCS" "cs_6_6" "ssao_cs.cso")
+compile_shader("taa_resolve.hlsl" "TAAResolveCS" "cs_6_6" "taa_resolve_cs.cso")
 compile_shader("gaussian_blur.hlsl" "GaussianBlurCS" "cs_6_6" "gaussian_blur_cs.cso")
 compile_shader("equirectangular_to_cubemap.hlsl" "VSMain" "vs_6_6" "equirectangular_to_cubemap_vs.cso")
 compile_shader("equirectangular_to_cubemap.hlsl" "PSMain" "ps_6_6" "equirectangular_to_cubemap_ps.cso")
@@ -40,6 +41,7 @@ set(GENGINE_SHADERS
     "${SHADER_GEN_DIR}/skybox_vs.cso"
     "${SHADER_GEN_DIR}/skybox_ps.cso"
     "${SHADER_GEN_DIR}/ssao_cs.cso"
+    "${SHADER_GEN_DIR}/taa_resolve_cs.cso"
     "${SHADER_GEN_DIR}/gaussian_blur_cs.cso"
     "${SHADER_GEN_DIR}/equirectangular_to_cubemap_vs.cso"
     "${SHADER_GEN_DIR}/equirectangular_to_cubemap_ps.cso"
@@ -64,6 +66,7 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Assets/Shaders/Interop/ShadowPass.h"
     "Assets/Shaders/Interop/Skybox.h"
     "Assets/Shaders/Interop/SSAO.h"
+    "Assets/Shaders/Interop/TAAResolve.h"
     "Assets/Shaders/Interop/ToneMap.h"
 
     "Source/Core/Utility/Defines.hpp"
@@ -138,6 +141,8 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Source/Rendering/RenderPass/SkyboxPass.hpp"
     "Source/Rendering/RenderPass/SSAOPass.cpp"
     "Source/Rendering/RenderPass/SSAOPass.hpp"
+    "Source/Rendering/RenderPass/TAAResolvePass.cpp"
+    "Source/Rendering/RenderPass/TAAResolvePass.hpp"
     "Source/Rendering/RenderPass/ToneMapPass.cpp"
     "Source/Rendering/RenderPass/ToneMapPass.hpp"
     

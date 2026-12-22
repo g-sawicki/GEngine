@@ -95,7 +95,6 @@ constexpr uint32_t kAmbientOcclusionScale = 2;
     };
 }
 
-// Tone-mapped, gamma-space color with luma in alpha; input to FXAA.
 [[nodiscard]] constexpr TextureDesc LdrTargetDesc(uint32_t width, uint32_t height) noexcept {
     return TextureDesc{
         .Width = width,
@@ -137,6 +136,8 @@ Renderer::Renderer(HWND hwnd, uint32_t width, uint32_t height, const DeviceDesc&
       m_SwapChain(m_Device, hwnd, m_CommandQueue, width, height, SwapChain::NumFrames), m_UploadEngine(m_Device),
       m_GpuResources(m_Device, m_UploadEngine), m_FrameResources(CreateFrameResources()),
       m_HdrTexture(Texture(m_Device, HdrTargetDesc(width, height))),
+      m_TAAHistoryTextures{Texture(m_Device, HdrTargetDesc(width, height)),
+                           Texture(m_Device, HdrTargetDesc(width, height))},
       m_BloomTexture(Texture(m_Device, BloomTargetDesc(width, height))),
       m_LdrTexture(Texture(m_Device, LdrTargetDesc(width, height))),
       m_PresentTarget(Texture(m_Device, PresentTargetDesc(width, height))),
@@ -150,6 +151,7 @@ Renderer::Renderer(HWND hwnd, uint32_t width, uint32_t height, const DeviceDesc&
       m_GBufferPass(m_Device, m_DepthTexture.GetDesc().Format), m_MotionVectorsResolvePass(m_Device),
       m_SSAOPass(m_Device, m_UploadEngine), m_GaussianBlurPass(m_Device), m_DeferredLightingPass(m_Device),
       m_BloomPass(m_Device), m_ToneMapPass(m_Device), m_FxaaPass(m_Device),
+      m_TAAResolvePass(m_Device),
       m_SkyboxRenderer(m_Device, m_UploadEngine, m_GpuResources, m_HdrTexture.GetDesc().Format,
                        m_DepthTexture.GetDesc().Format) {}
 
@@ -198,6 +200,9 @@ Renderer::FrameResources Renderer::CreateFrameResources() {
 void Renderer::CreateRenderTargets(uint32_t width, uint32_t height) {
     m_DepthTexture.Create(m_Device, DepthStencilTargetDesc(width, height));
     m_HdrTexture.Create(m_Device, HdrTargetDesc(width, height));
+    for (Texture& history : m_TAAHistoryTextures)
+        history.Create(m_Device, HdrTargetDesc(width, height));
+    m_TAAHistoryValid = false;
     m_BloomTexture.Create(m_Device, BloomTargetDesc(width, height));
     m_LdrTexture.Create(m_Device, LdrTargetDesc(width, height));
     m_PresentTarget.Create(m_Device, PresentTargetDesc(width, height));
@@ -222,6 +227,8 @@ void Renderer::Destroy() {
 
     m_PresentTarget.Reset();
     m_HdrTexture.Reset();
+    for (Texture& history : m_TAAHistoryTextures)
+        history.Reset();
     m_BloomTexture.Reset();
     m_LdrTexture.Reset();
     m_AmbientOcclusionTexture.Reset();
@@ -279,8 +286,13 @@ void Renderer::UpdateGpuScene(const Scene& scene, const AssetManager& assetManag
     m_SkyboxRenderer.Update(scene.GetSkybox());
 }
 
+// Motion vectors are only produced by the deferred path.
+bool Renderer::IsTAAActive() const noexcept {
+    return m_Settings.AntiAliasing.Mode == AntiAliasingMode::Taa && m_Settings.Mode == RenderMode::Deferred;
+}
+
 DirectX::XMFLOAT2 Renderer::ComputeJitterNDC() const {
-    if (m_Settings.AntiAliasing.Mode != AntiAliasingMode::Taa)
+    if (!IsTAAActive())
         return {};
 
     const uint32_t sampleCount = m_Settings.AntiAliasing.Taa.JitterSampleCount;
@@ -579,6 +591,50 @@ void Renderer::Render(const Scene& scene, const AssetManager& assetManager, UI::
     {
         TransitionResource(cmdList, m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+
+        if (IsTAAActive()) {
+            using Barrier = CD3DX12_RESOURCE_BARRIER;
+
+            const size_t currentHistoryIndex = m_FrameIndex & 1;
+            const Texture& previousHistory = m_TAAHistoryTextures[currentHistoryIndex ^ 1];
+            const Texture& currentHistory = m_TAAHistoryTextures[currentHistoryIndex];
+
+            TransitionResource(cmdList, currentHistory.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                               D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+
+            const RenderPass::TAAResolveInputs inputs{
+                .CurrentSrvIndex = m_HdrTexture.GetSrvIndex(),
+                .HistorySrvIndex = previousHistory.GetSrvIndex(),
+                .MotionVectorsSrvIndex =
+                    m_GBufferTextures[RenderPass::GBufferTarget::MotionVectors].GetSrvIndex(),
+                .OutputUavIndex = currentHistory.GetUavIndex(),
+            };
+            m_TAAResolvePass.Dispatch(*frame.CommandList, inputs, *frame.SceneInfoConstantBuffer,
+                                      m_SwapChain.GetWidth(), m_SwapChain.GetHeight(),
+                                      m_Settings.AntiAliasing.Taa.BlendFactor, m_TAAHistoryValid);
+            m_TAAHistoryValid = true;
+
+            const Barrier beforeCopy[]{
+                Barrier::Transition(currentHistory.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                                    D3D12_RESOURCE_STATE_COPY_SOURCE),
+                Barrier::Transition(m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                                    D3D12_RESOURCE_STATE_COPY_DEST),
+            };
+            cmdList->ResourceBarrier(static_cast<UINT>(std::size(beforeCopy)), beforeCopy);
+
+            cmdList->CopyResource(m_HdrTexture.GetResource(), currentHistory.GetResource());
+
+            const Barrier afterCopy[]{
+                Barrier::Transition(currentHistory.GetResource(), D3D12_RESOURCE_STATE_COPY_SOURCE,
+                                    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
+                Barrier::Transition(m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_COPY_DEST,
+                                    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
+            };
+            cmdList->ResourceBarrier(static_cast<UINT>(std::size(afterCopy)), afterCopy);
+        } else {
+            m_TAAHistoryValid = false;
+        }
+
         TransitionResource(cmdList, m_BloomTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
                            D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 

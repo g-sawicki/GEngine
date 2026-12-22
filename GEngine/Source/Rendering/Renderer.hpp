@@ -30,6 +30,7 @@
 #include "Rendering/RenderPass/MotionVectorsResolvePass.hpp"
 #include "Rendering/RenderPass/SSAOPass.hpp"
 #include "Rendering/RenderPass/ShadowPass.hpp"
+#include "Rendering/RenderPass/TAAResolvePass.hpp"
 #include "Rendering/RenderPass/ToneMapPass.hpp"
 #include "Rendering/SkyboxRenderer.hpp"
 #include "Rendering/UploadEngine.hpp"
@@ -57,6 +58,7 @@ enum class AntiAliasingMode : uint8_t {
 
 struct TaaSettings {
     uint32_t JitterSampleCount{8};
+    float BlendFactor{0.1f};
 };
 
 struct AntiAliasingSettings {
@@ -142,6 +144,7 @@ class Renderer {
     void CreateRenderTargets(uint32_t width, uint32_t height);
 
     void UpdateGpuScene(const Scene& scene, const AssetManager& assetManager);
+    [[nodiscard]] bool IsTAAActive() const noexcept;
     [[nodiscard]] DirectX::XMFLOAT2 ComputeJitterNDC() const;
     void UploadSceneData(const Scene& scene, const CascadedShadowMapsData& cascades, DirectX::XMFLOAT2 jitterNDC,
                          uint32_t instanceDataOffset, FrameResource& frame);
@@ -161,6 +164,7 @@ class Renderer {
 
     // Render pass resources
     Texture m_HdrTexture{};
+    std::array<Texture, 2> m_TAAHistoryTextures{};
     Texture m_BloomTexture{};
     Texture m_LdrTexture{};
     Texture m_PresentTarget{};
@@ -181,6 +185,7 @@ class Renderer {
     RenderPass::BloomPass m_BloomPass;
     RenderPass::ToneMapPass m_ToneMapPass;
     RenderPass::FxaaPass m_FxaaPass;
+    RenderPass::TAAResolvePass m_TAAResolvePass;
     RendererSettings m_Settings{};
 
     SkyboxRenderer m_SkyboxRenderer;
@@ -189,6 +194,8 @@ class Renderer {
 
     ViewHistory m_ViewHistory;
     TransformHistory m_TransformHistory;
+
+    bool m_TAAHistoryValid{};
 
     uint64_t m_FrameIndex{};
 };
