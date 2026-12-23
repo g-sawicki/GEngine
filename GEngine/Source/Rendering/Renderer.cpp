@@ -399,20 +399,9 @@ uint32_t Renderer::UploadInstanceData(FrameResource& frame) {
     return static_cast<uint32_t>(allocation.Offset / sizeof(InstanceData));
 }
 
-void Renderer::Render(const Scene& scene, AssetManager& assetManager, UI::Overlay* overlay) {
-    FrameResource& frame{m_FrameResources[m_SwapChain.GetCurrentBackBufferIndex()]};
-
-    m_Fence.WaitForValue(frame.FenceValue);
-
-    Texture& backBuffer{m_SwapChain.GetCurrentBackBuffer()};
-
-    frame.CommandList->Reset(frame.CommandAllocator.Get());
-    ID3D12GraphicsCommandList4* cmdList{frame.CommandList->GetHandle()};
-
+void Renderer::PrepareScene(const Scene& scene, AssetManager& assetManager, FrameResource& frame) {
     const CascadedShadowMapsData cascades = scene.GetCascadedShadowMapsData();
     const DirectX::XMFLOAT2 jitterNDC = ComputeJitterNDC();
-
-    frame.TransientLinearAllocator->Reset();
 
     UpdateGpuScene(scene, assetManager);
 
@@ -430,247 +419,300 @@ void Renderer::Render(const Scene& scene, AssetManager& assetManager, UI::Overla
     }
     const uint32_t instanceDataOffset = UploadInstanceData(frame);
     UploadSceneData(scene, cascades, jitterNDC, instanceDataOffset, frame);
+}
+
+void Renderer::RenderShadowMap(FrameResource& frame) {
+    ID3D12GraphicsCommandList4* const cmdList = frame.CommandList->GetHandle();
 
     const std::span<const std::vector<MeshBatch>> cascadeBatches{m_RenderLists.CascadeBatches.data(),
                                                                  m_RenderLists.ShadowCascades.Count};
+
+    TransitionResource(cmdList, m_ShadowMapTexture.GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
+                       D3D12_RESOURCE_STATE_DEPTH_WRITE);
+
+    m_ShadowPass.OnRender(*frame.CommandList, m_ShadowMapTexture, *frame.CascadedShadowMapsDataConstantBuffer,
+                          *frame.SceneInfoConstantBuffer, cascadeBatches);
+}
+
+void Renderer::RenderForward(FrameResource& frame) {
+    ID3D12GraphicsCommandList4* const cmdList = frame.CommandList->GetHandle();
+
+    TransitionResource(cmdList, m_ShadowMapTexture.GetResource(), D3D12_RESOURCE_STATE_DEPTH_WRITE,
+                       D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+    TransitionResource(cmdList, m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                       D3D12_RESOURCE_STATE_RENDER_TARGET);
+    m_ForwardLightingPass.OnRender(*frame.CommandList, m_HdrTexture, m_DepthTexture, m_ShadowMapTexture,
+                                   *frame.SceneInfoConstantBuffer, *frame.CascadedShadowMapsDataConstantBuffer,
+                                   m_RenderLists.CameraBatches);
+}
+
+void Renderer::RenderDeferred(FrameResource& frame) {
+    RenderGBuffer(frame);
+    RenderAmbientOcclusion(frame);
+    RenderDeferredLighting(frame);
+}
+
+void Renderer::RenderGBuffer(FrameResource& frame) {
+    using RenderPass::GBufferTarget;
+    using Barrier = CD3DX12_RESOURCE_BARRIER;
+
+    ID3D12GraphicsCommandList4* const cmdList = frame.CommandList->GetHandle();
+    ID3D12Resource* const albedo = m_GBufferTextures[GBufferTarget::Albedo].GetResource();
+    ID3D12Resource* const normal = m_GBufferTextures[GBufferTarget::Normal].GetResource();
+    ID3D12Resource* const roughnessMetallic = m_GBufferTextures[GBufferTarget::RoughnessMetallic].GetResource();
+    const Texture& motionVectors = m_GBufferTextures[GBufferTarget::MotionVectors];
+
+    const Barrier beforeGBuffer[]{
+        Barrier::Transition(albedo, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET),
+        Barrier::Transition(normal, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET),
+        Barrier::Transition(roughnessMetallic, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                            D3D12_RESOURCE_STATE_RENDER_TARGET),
+        Barrier::Transition(motionVectors.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                            D3D12_RESOURCE_STATE_RENDER_TARGET),
+    };
+    cmdList->ResourceBarrier(static_cast<UINT>(std::size(beforeGBuffer)), beforeGBuffer);
+
+    m_GBufferPass.OnRender(*frame.CommandList, m_GBufferTextures, m_DepthTexture, *frame.SceneInfoConstantBuffer,
+                           m_RenderLists.CameraBatches);
+
+    const Barrier afterGBuffer[]{
+        Barrier::Transition(albedo, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
+        Barrier::Transition(normal, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
+        Barrier::Transition(roughnessMetallic, D3D12_RESOURCE_STATE_RENDER_TARGET,
+                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
+        Barrier::Transition(motionVectors.GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
+                            D3D12_RESOURCE_STATE_UNORDERED_ACCESS),
+        Barrier::Transition(m_DepthTexture.GetResource(), D3D12_RESOURCE_STATE_DEPTH_WRITE,
+                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
+    };
+    cmdList->ResourceBarrier(static_cast<UINT>(std::size(afterGBuffer)), afterGBuffer);
+
+    m_MotionVectorsResolvePass.Dispatch(*frame.CommandList, m_DepthTexture.GetSrvIndex(), motionVectors.GetUavIndex(),
+                                        *frame.SceneInfoConstantBuffer, m_SwapChain.GetWidth(),
+                                        m_SwapChain.GetHeight());
+
+    TransitionResource(cmdList, motionVectors.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+}
+
+void Renderer::RenderAmbientOcclusion(FrameResource& frame) {
+    ID3D12GraphicsCommandList4* const cmdList = frame.CommandList->GetHandle();
+
+    TransitionResource(cmdList, m_AmbientOcclusionTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                       D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+    m_SSAOPass.Dispatch(*frame.CommandList, m_GBufferTextures[RenderPass::GBufferTarget::Normal].GetSrvIndex(),
+                        m_DepthTexture.GetSrvIndex(), m_AmbientOcclusionTexture, *frame.SceneInfoConstantBuffer,
+                        m_Settings.SSAO);
+    TransitionResource(cmdList, m_AmbientOcclusionTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+
+    const D3D12_GPU_VIRTUAL_ADDRESS blurWeights =
+        UploadConstants(*frame.TransientLinearAllocator, m_Settings.SSAO.Blur.GetWeights());
+
+    TransitionResource(cmdList, m_BlurredAmbientOcclusionTexture.GetResource(),
+                       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+    m_BlurPass.Dispatch(*frame.CommandList, m_AmbientOcclusionTexture.GetSrvIndex(), m_BlurredAmbientOcclusionTexture,
+                        true, *frame.SceneInfoConstantBuffer, blurWeights, m_Settings.SSAO.Blur.GetRadius());
+    TransitionResource(cmdList, m_BlurredAmbientOcclusionTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+    TransitionResource(cmdList, m_AmbientOcclusionTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                       D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+    m_BlurPass.Dispatch(*frame.CommandList, m_BlurredAmbientOcclusionTexture.GetSrvIndex(), m_AmbientOcclusionTexture,
+                        false, *frame.SceneInfoConstantBuffer, blurWeights, m_Settings.SSAO.Blur.GetRadius());
+    TransitionResource(cmdList, m_AmbientOcclusionTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+}
+
+void Renderer::RenderDeferredLighting(FrameResource& frame) {
+    using RenderPass::GBufferTarget;
+    using Barrier = CD3DX12_RESOURCE_BARRIER;
+
+    ID3D12GraphicsCommandList4* const cmdList = frame.CommandList->GetHandle();
+
+    const Barrier beforeLighting[]{
+        Barrier::Transition(m_ShadowMapTexture.GetResource(), D3D12_RESOURCE_STATE_DEPTH_WRITE,
+                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
+        Barrier::Transition(m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                            D3D12_RESOURCE_STATE_UNORDERED_ACCESS),
+    };
+    cmdList->ResourceBarrier(static_cast<UINT>(std::size(beforeLighting)), beforeLighting);
+
+    m_DeferredLightingPass.Dispatch(*frame.CommandList, m_GBufferTextures[GBufferTarget::Albedo].GetSrvIndex(),
+                                    m_GBufferTextures[GBufferTarget::Normal].GetSrvIndex(),
+                                    m_GBufferTextures[GBufferTarget::RoughnessMetallic].GetSrvIndex(),
+                                    m_AmbientOcclusionTexture.GetSrvIndex(), m_DepthTexture.GetSrvIndex(),
+                                    m_ShadowMapTexture.GetSrvIndex(), m_HdrTexture.GetUavIndex(),
+                                    *frame.SceneInfoConstantBuffer, *frame.CascadedShadowMapsDataConstantBuffer,
+                                    m_SwapChain.GetWidth(), m_SwapChain.GetHeight());
+
+    TransitionResource(cmdList, m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                       D3D12_RESOURCE_STATE_RENDER_TARGET);
+    TransitionResource(cmdList, m_DepthTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                       D3D12_RESOURCE_STATE_DEPTH_WRITE);
+    TransitionResource(cmdList, m_ShadowMapTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                       D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+}
+
+void Renderer::RenderPostProcessing(FrameResource& frame) {
+    ID3D12GraphicsCommandList4* const cmdList = frame.CommandList->GetHandle();
+
+    TransitionResource(cmdList, m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
+                       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+
+    if (IsTAAActive())
+        ResolveTAA(frame);
+    else
+        m_TAAHistoryValid = false;
+
+    RenderBloom(frame);
+    ToneMap(frame);
+}
+
+void Renderer::ResolveTAA(FrameResource& frame) {
+    using Barrier = CD3DX12_RESOURCE_BARRIER;
+
+    ID3D12GraphicsCommandList4* const cmdList = frame.CommandList->GetHandle();
+
+    const size_t currentHistoryIndex = m_FrameIndex & 1;
+    const Texture& previousHistory = m_TAAHistoryTextures[currentHistoryIndex ^ 1];
+    const Texture& currentHistory = m_TAAHistoryTextures[currentHistoryIndex];
+
+    TransitionResource(cmdList, currentHistory.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                       D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+
+    const RenderPass::TAAResolveInputs inputs{
+        .CurrentSrvIndex = m_HdrTexture.GetSrvIndex(),
+        .HistorySrvIndex = previousHistory.GetSrvIndex(),
+        .MotionVectorsSrvIndex = m_GBufferTextures[RenderPass::GBufferTarget::MotionVectors].GetSrvIndex(),
+        .OutputUavIndex = currentHistory.GetUavIndex(),
+    };
+    m_TAAResolvePass.Dispatch(*frame.CommandList, inputs, *frame.SceneInfoConstantBuffer, m_SwapChain.GetWidth(),
+                              m_SwapChain.GetHeight(), m_Settings.AntiAliasing.Taa.BlendFactor, m_TAAHistoryValid);
+    m_TAAHistoryValid = true;
+
+    const Barrier beforeCopy[]{
+        Barrier::Transition(currentHistory.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                            D3D12_RESOURCE_STATE_COPY_SOURCE),
+        Barrier::Transition(m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                            D3D12_RESOURCE_STATE_COPY_DEST),
+    };
+    cmdList->ResourceBarrier(static_cast<UINT>(std::size(beforeCopy)), beforeCopy);
+
+    cmdList->CopyResource(m_HdrTexture.GetResource(), currentHistory.GetResource());
+
+    const Barrier afterCopy[]{
+        Barrier::Transition(currentHistory.GetResource(), D3D12_RESOURCE_STATE_COPY_SOURCE,
+                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
+        Barrier::Transition(m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_COPY_DEST,
+                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
+    };
+    cmdList->ResourceBarrier(static_cast<UINT>(std::size(afterCopy)), afterCopy);
+}
+
+void Renderer::RenderBloom(FrameResource& frame) {
+    ID3D12GraphicsCommandList4* const cmdList = frame.CommandList->GetHandle();
+
+    TransitionResource(cmdList, m_BloomTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                       D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+
+    const D3D12_GPU_VIRTUAL_ADDRESS blurWeights =
+        UploadConstants(*frame.TransientLinearAllocator, m_Settings.Bloom.Blur.GetWeights());
+
+    // Bloom horizontal pass, writing to the bloom texture
+    m_BloomPass.Dispatch(*frame.CommandList, m_HdrTexture.GetSrvIndex(), m_BloomTexture.GetUavIndex(), true,
+                         *frame.SceneInfoConstantBuffer, m_SwapChain.GetWidth(), m_SwapChain.GetHeight(), blurWeights,
+                         m_Settings.Bloom);
+
+    TransitionResource(cmdList, m_BloomTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+    TransitionResource(cmdList, m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                       D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+
+    // Bloom vertical pass, writing directly to the HDR texture
+    m_BloomPass.Dispatch(*frame.CommandList, m_BloomTexture.GetSrvIndex(), m_HdrTexture.GetUavIndex(), false,
+                         *frame.SceneInfoConstantBuffer, m_SwapChain.GetWidth(), m_SwapChain.GetHeight(), blurWeights,
+                         m_Settings.Bloom);
+
+    TransitionResource(cmdList, m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+}
+
+void Renderer::ToneMap(FrameResource& frame) {
+    ID3D12GraphicsCommandList4* const cmdList = frame.CommandList->GetHandle();
+
+    TransitionResource(cmdList, m_PresentTarget.GetResource(), D3D12_RESOURCE_STATE_COPY_SOURCE,
+                       D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+
+    const bool fxaaEnabled = m_Settings.AntiAliasing.Mode == AntiAliasingMode::Fxaa;
+    if (fxaaEnabled) {
+        TransitionResource(cmdList, m_LdrTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                           D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+    }
+
+    const Texture& toneMapTarget = fxaaEnabled ? m_LdrTexture : m_PresentTarget;
+    m_ToneMapPass.Dispatch(*frame.CommandList, m_HdrTexture.GetSrvIndex(), toneMapTarget.GetUavIndex(),
+                           *frame.SceneInfoConstantBuffer, m_SwapChain.GetWidth(), m_SwapChain.GetHeight(),
+                           m_Settings.ToneMapping);
+
+    if (fxaaEnabled) {
+        TransitionResource(cmdList, m_LdrTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                           D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+
+        m_FxaaPass.Dispatch(*frame.CommandList, m_LdrTexture.GetSrvIndex(), m_PresentTarget.GetUavIndex(),
+                            *frame.SceneInfoConstantBuffer, m_SwapChain.GetWidth(), m_SwapChain.GetHeight(),
+                            m_Settings.AntiAliasing.Fxaa);
+    }
+}
+
+void Renderer::RenderToBackBuffer(FrameResource& frame, UI::Overlay* overlay) {
+    ID3D12GraphicsCommandList4* const cmdList = frame.CommandList->GetHandle();
+    Texture& backBuffer = m_SwapChain.GetCurrentBackBuffer();
+
+    TransitionResource(cmdList, m_PresentTarget.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                       D3D12_RESOURCE_STATE_COPY_SOURCE);
+    TransitionResource(cmdList, backBuffer.GetResource(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_COPY_DEST);
+
+    cmdList->CopyResource(backBuffer.GetResource(), m_PresentTarget.GetResource());
+
+    TransitionResource(cmdList, backBuffer.GetResource(), D3D12_RESOURCE_STATE_COPY_DEST,
+                       D3D12_RESOURCE_STATE_RENDER_TARGET);
+    if (overlay) {
+        const D3D12_CPU_DESCRIPTOR_HANDLE rtv = backBuffer.GetRtvHandle();
+        cmdList->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
+        overlay->Render(cmdList);
+    }
+    TransitionResource(cmdList, backBuffer.GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
+                       D3D12_RESOURCE_STATE_PRESENT);
+}
+
+void Renderer::Render(const Scene& scene, AssetManager& assetManager, UI::Overlay* overlay) {
+    FrameResource& frame{m_FrameResources[m_SwapChain.GetCurrentBackBufferIndex()]};
+
+    m_Fence.WaitForValue(frame.FenceValue);
+
+    frame.CommandList->Reset(frame.CommandAllocator.Get());
+    frame.TransientLinearAllocator->Reset();
+
+    PrepareScene(scene, assetManager, frame);
 
     m_Device.SetDescriptorHeaps(*frame.CommandList);
 
     m_SkyboxRenderer.BakeEnvironmentMaps(*frame.CommandList);
 
-    // Cascaded shadow maps
-    {
-        TransitionResource(cmdList, m_ShadowMapTexture.GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
-                           D3D12_RESOURCE_STATE_DEPTH_WRITE);
+    RenderShadowMap(frame);
 
-        m_ShadowPass.OnRender(*frame.CommandList, m_ShadowMapTexture, *frame.CascadedShadowMapsDataConstantBuffer,
-                              *frame.SceneInfoConstantBuffer, cascadeBatches);
-    }
+    if (m_Settings.Mode == RenderMode::Forward)
+        RenderForward(frame);
+    else
+        RenderDeferred(frame);
 
-    if (m_Settings.Mode == RenderMode::Forward) {
-        TransitionResource(cmdList, m_ShadowMapTexture.GetResource(), D3D12_RESOURCE_STATE_DEPTH_WRITE,
-                           D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-        TransitionResource(cmdList, m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                           D3D12_RESOURCE_STATE_RENDER_TARGET);
-        m_ForwardLightingPass.OnRender(*frame.CommandList, m_HdrTexture, m_DepthTexture, m_ShadowMapTexture,
-                                       *frame.SceneInfoConstantBuffer, *frame.CascadedShadowMapsDataConstantBuffer,
-                                       m_RenderLists.CameraBatches);
-    } else {
-        using RenderPass::GBufferTarget;
-        using Barrier = CD3DX12_RESOURCE_BARRIER;
-
-        ID3D12Resource* const albedo = m_GBufferTextures[GBufferTarget::Albedo].GetResource();
-        ID3D12Resource* const normal = m_GBufferTextures[GBufferTarget::Normal].GetResource();
-        ID3D12Resource* const roughnessMetallic = m_GBufferTextures[GBufferTarget::RoughnessMetallic].GetResource();
-        const Texture& motionVectors = m_GBufferTextures[GBufferTarget::MotionVectors];
-
-        const Barrier beforeGBuffer[]{
-            Barrier::Transition(albedo, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                                D3D12_RESOURCE_STATE_RENDER_TARGET),
-            Barrier::Transition(normal, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                                D3D12_RESOURCE_STATE_RENDER_TARGET),
-            Barrier::Transition(roughnessMetallic, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                                D3D12_RESOURCE_STATE_RENDER_TARGET),
-            Barrier::Transition(motionVectors.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                                D3D12_RESOURCE_STATE_RENDER_TARGET),
-        };
-        cmdList->ResourceBarrier(static_cast<UINT>(std::size(beforeGBuffer)), beforeGBuffer);
-
-        m_GBufferPass.OnRender(*frame.CommandList, m_GBufferTextures, m_DepthTexture, *frame.SceneInfoConstantBuffer,
-                               m_RenderLists.CameraBatches);
-
-        const Barrier afterGBuffer[]{
-            Barrier::Transition(albedo, D3D12_RESOURCE_STATE_RENDER_TARGET,
-                                D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
-            Barrier::Transition(normal, D3D12_RESOURCE_STATE_RENDER_TARGET,
-                                D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
-            Barrier::Transition(roughnessMetallic, D3D12_RESOURCE_STATE_RENDER_TARGET,
-                                D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
-            Barrier::Transition(motionVectors.GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
-                                D3D12_RESOURCE_STATE_UNORDERED_ACCESS),
-            Barrier::Transition(m_DepthTexture.GetResource(), D3D12_RESOURCE_STATE_DEPTH_WRITE,
-                                D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
-        };
-        cmdList->ResourceBarrier(static_cast<UINT>(std::size(afterGBuffer)), afterGBuffer);
-
-        m_MotionVectorsResolvePass.Dispatch(*frame.CommandList, m_DepthTexture.GetSrvIndex(),
-                                            motionVectors.GetUavIndex(), *frame.SceneInfoConstantBuffer,
-                                            m_SwapChain.GetWidth(), m_SwapChain.GetHeight());
-
-        const Barrier afterMotionVectorsResolve[]{
-            Barrier::Transition(motionVectors.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                                D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
-            Barrier::Transition(m_ShadowMapTexture.GetResource(), D3D12_RESOURCE_STATE_DEPTH_WRITE,
-                                D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
-            Barrier::Transition(m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                                D3D12_RESOURCE_STATE_UNORDERED_ACCESS),
-        };
-        cmdList->ResourceBarrier(static_cast<UINT>(std::size(afterMotionVectorsResolve)), afterMotionVectorsResolve);
-
-        TransitionResource(cmdList, m_AmbientOcclusionTexture.GetResource(),
-                           D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-        m_SSAOPass.Dispatch(*frame.CommandList, m_GBufferTextures[GBufferTarget::Normal].GetSrvIndex(),
-                            m_DepthTexture.GetSrvIndex(), m_AmbientOcclusionTexture, *frame.SceneInfoConstantBuffer,
-                            m_Settings.SSAO);
-        TransitionResource(cmdList, m_AmbientOcclusionTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                           D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-
-        const D3D12_GPU_VIRTUAL_ADDRESS blurWeights =
-            UploadConstants(*frame.TransientLinearAllocator, m_Settings.SSAO.Blur.GetWeights());
-
-        TransitionResource(cmdList, m_BlurredAmbientOcclusionTexture.GetResource(),
-                           D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-        m_BlurPass.Dispatch(*frame.CommandList, m_AmbientOcclusionTexture.GetSrvIndex(),
-                            m_BlurredAmbientOcclusionTexture, true, *frame.SceneInfoConstantBuffer, blurWeights,
-                            m_Settings.SSAO.Blur.GetRadius());
-        TransitionResource(cmdList, m_BlurredAmbientOcclusionTexture.GetResource(),
-                           D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-        TransitionResource(cmdList, m_AmbientOcclusionTexture.GetResource(),
-                           D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-        m_BlurPass.Dispatch(*frame.CommandList, m_BlurredAmbientOcclusionTexture.GetSrvIndex(),
-                            m_AmbientOcclusionTexture, false, *frame.SceneInfoConstantBuffer, blurWeights,
-                            m_Settings.SSAO.Blur.GetRadius());
-        TransitionResource(cmdList, m_AmbientOcclusionTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                           D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-
-        m_DeferredLightingPass.Dispatch(*frame.CommandList, m_GBufferTextures[GBufferTarget::Albedo].GetSrvIndex(),
-                                        m_GBufferTextures[GBufferTarget::Normal].GetSrvIndex(),
-                                        m_GBufferTextures[GBufferTarget::RoughnessMetallic].GetSrvIndex(),
-                                        m_AmbientOcclusionTexture.GetSrvIndex(), m_DepthTexture.GetSrvIndex(),
-                                        m_ShadowMapTexture.GetSrvIndex(), m_HdrTexture.GetUavIndex(),
-                                        *frame.SceneInfoConstantBuffer, *frame.CascadedShadowMapsDataConstantBuffer,
-                                        m_SwapChain.GetWidth(), m_SwapChain.GetHeight());
-
-        TransitionResource(cmdList, m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                           D3D12_RESOURCE_STATE_RENDER_TARGET);
-        TransitionResource(cmdList, m_DepthTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                           D3D12_RESOURCE_STATE_DEPTH_WRITE);
-        TransitionResource(cmdList, m_ShadowMapTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                           D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-    }
-
-    // Skybox pass
     m_SkyboxRenderer.Render(*frame.CommandList, m_HdrTexture, m_DepthTexture, *frame.SceneInfoConstantBuffer);
 
-    // Post-processing
-    {
-        TransitionResource(cmdList, m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
-                           D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-
-        if (IsTAAActive()) {
-            using Barrier = CD3DX12_RESOURCE_BARRIER;
-
-            const size_t currentHistoryIndex = m_FrameIndex & 1;
-            const Texture& previousHistory = m_TAAHistoryTextures[currentHistoryIndex ^ 1];
-            const Texture& currentHistory = m_TAAHistoryTextures[currentHistoryIndex];
-
-            TransitionResource(cmdList, currentHistory.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                               D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-
-            const RenderPass::TAAResolveInputs inputs{
-                .CurrentSrvIndex = m_HdrTexture.GetSrvIndex(),
-                .HistorySrvIndex = previousHistory.GetSrvIndex(),
-                .MotionVectorsSrvIndex =
-                    m_GBufferTextures[RenderPass::GBufferTarget::MotionVectors].GetSrvIndex(),
-                .OutputUavIndex = currentHistory.GetUavIndex(),
-            };
-            m_TAAResolvePass.Dispatch(*frame.CommandList, inputs, *frame.SceneInfoConstantBuffer,
-                                      m_SwapChain.GetWidth(), m_SwapChain.GetHeight(),
-                                      m_Settings.AntiAliasing.Taa.BlendFactor, m_TAAHistoryValid);
-            m_TAAHistoryValid = true;
-
-            const Barrier beforeCopy[]{
-                Barrier::Transition(currentHistory.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                                    D3D12_RESOURCE_STATE_COPY_SOURCE),
-                Barrier::Transition(m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                                    D3D12_RESOURCE_STATE_COPY_DEST),
-            };
-            cmdList->ResourceBarrier(static_cast<UINT>(std::size(beforeCopy)), beforeCopy);
-
-            cmdList->CopyResource(m_HdrTexture.GetResource(), currentHistory.GetResource());
-
-            const Barrier afterCopy[]{
-                Barrier::Transition(currentHistory.GetResource(), D3D12_RESOURCE_STATE_COPY_SOURCE,
-                                    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
-                Barrier::Transition(m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_COPY_DEST,
-                                    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
-            };
-            cmdList->ResourceBarrier(static_cast<UINT>(std::size(afterCopy)), afterCopy);
-        } else {
-            m_TAAHistoryValid = false;
-        }
-
-        TransitionResource(cmdList, m_BloomTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                           D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-
-        const D3D12_GPU_VIRTUAL_ADDRESS blurWeights =
-            UploadConstants(*frame.TransientLinearAllocator, m_Settings.Bloom.Blur.GetWeights());
-
-        // Bloom horizontal pass, writing to the bloom texture
-        m_BloomPass.Dispatch(*frame.CommandList, m_HdrTexture.GetSrvIndex(), m_BloomTexture.GetUavIndex(), true,
-                             *frame.SceneInfoConstantBuffer, m_SwapChain.GetWidth(), m_SwapChain.GetHeight(),
-                             blurWeights, m_Settings.Bloom);
-
-        TransitionResource(cmdList, m_BloomTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                           D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-        TransitionResource(cmdList, m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                           D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-
-        // Bloom vertical pass, writing directly to the HDR texture
-        m_BloomPass.Dispatch(*frame.CommandList, m_BloomTexture.GetSrvIndex(), m_HdrTexture.GetUavIndex(), false,
-                             *frame.SceneInfoConstantBuffer, m_SwapChain.GetWidth(), m_SwapChain.GetHeight(),
-                             blurWeights, m_Settings.Bloom);
-
-        TransitionResource(cmdList, m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                           D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-        TransitionResource(cmdList, m_PresentTarget.GetResource(), D3D12_RESOURCE_STATE_COPY_SOURCE,
-                           D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-
-        // Tone mapping, into the LDR texture when FXAA runs after it
-        const bool fxaaEnabled = m_Settings.AntiAliasing.Mode == AntiAliasingMode::Fxaa;
-        if (fxaaEnabled) {
-            TransitionResource(cmdList, m_LdrTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                               D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-        }
-
-        const Texture& toneMapTarget = fxaaEnabled ? m_LdrTexture : m_PresentTarget;
-        m_ToneMapPass.Dispatch(*frame.CommandList, m_HdrTexture.GetSrvIndex(), toneMapTarget.GetUavIndex(),
-                               *frame.SceneInfoConstantBuffer, m_SwapChain.GetWidth(), m_SwapChain.GetHeight(),
-                               m_Settings.ToneMapping);
-
-        // FXAA
-        if (fxaaEnabled) {
-            TransitionResource(cmdList, m_LdrTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                               D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-
-            m_FxaaPass.Dispatch(*frame.CommandList, m_LdrTexture.GetSrvIndex(), m_PresentTarget.GetUavIndex(),
-                                *frame.SceneInfoConstantBuffer, m_SwapChain.GetWidth(), m_SwapChain.GetHeight(),
-                                m_Settings.AntiAliasing.Fxaa);
-        }
-    }
-
-    // Present target
-    {
-        TransitionResource(cmdList, m_PresentTarget.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                           D3D12_RESOURCE_STATE_COPY_SOURCE);
-        TransitionResource(cmdList, backBuffer.GetResource(), D3D12_RESOURCE_STATE_PRESENT,
-                           D3D12_RESOURCE_STATE_COPY_DEST);
-
-        cmdList->CopyResource(backBuffer.GetResource(), m_PresentTarget.GetResource());
-
-        TransitionResource(cmdList, backBuffer.GetResource(), D3D12_RESOURCE_STATE_COPY_DEST,
-                           D3D12_RESOURCE_STATE_RENDER_TARGET);
-        if (overlay) {
-            const D3D12_CPU_DESCRIPTOR_HANDLE rtv = backBuffer.GetRtvHandle();
-            cmdList->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
-            overlay->Render(cmdList);
-        }
-        TransitionResource(cmdList, backBuffer.GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
-                           D3D12_RESOURCE_STATE_PRESENT);
-    }
+    RenderPostProcessing(frame);
+    RenderToBackBuffer(frame, overlay);
 
     frame.CommandList->Close();
-    ID3D12CommandList* const ppCommandLists[]{cmdList};
+    ID3D12CommandList* const ppCommandLists[]{frame.CommandList->GetHandle()};
     m_CommandQueue.ExecuteCommandLists(ppCommandLists);
 
     ThrowIfFailed(m_SwapChain.Present());

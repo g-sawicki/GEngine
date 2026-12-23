@@ -144,6 +144,19 @@ class Renderer {
                           std::vector<MeshBatch>& batches);
     // Returns the element offset of the uploaded instance data within the frame's instance data buffer.
     [[nodiscard]] uint32_t UploadInstanceData(FrameResource& frame);
+    void PrepareScene(const Scene& scene, AssetManager& assetManager, FrameResource& frame);
+
+    void RenderShadowMap(FrameResource& frame);
+    void RenderForward(FrameResource& frame);
+    void RenderDeferred(FrameResource& frame);
+    void RenderGBuffer(FrameResource& frame);
+    void RenderAmbientOcclusion(FrameResource& frame);
+    void RenderDeferredLighting(FrameResource& frame);
+    void RenderPostProcessing(FrameResource& frame);
+    void ResolveTAA(FrameResource& frame);
+    void RenderBloom(FrameResource& frame);
+    void ToneMap(FrameResource& frame);
+    void RenderToBackBuffer(FrameResource& frame, UI::Overlay* overlay);
 
     Device m_Device;
     CommandQueue m_CommandQueue;
