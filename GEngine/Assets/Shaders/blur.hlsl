@@ -1,13 +1,13 @@
 #include "Interop/Common.h"
-#include "Interop/GaussianBlur.h"
+#include "Interop/Blur.h"
 
-ConstantBuffer<GaussianBlurConstants> constantsCB : register(b0);
+ConstantBuffer<BlurConstants> constantsCB : register(b0);
 ConstantBuffer<SceneInfo> sceneInfoCB : register(b1);
 ConstantBuffer<GaussianWeights> gaussianWeightsCB : register(b2);
 
 [shader("compute")]
 [numthreads(8, 8, 1)]
-void GaussianBlurCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
+void BlurCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     const uint2 pixelCoords = dispatchThreadId.xy;
 
     Texture2D<float> inputTexture = ResourceDescriptorHeap[constantsCB.InputIndex];

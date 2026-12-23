@@ -1,6 +1,6 @@
 #include "PCH.hpp"
 
-#include "GaussianBlurPass.hpp"
+#include "BlurPass.hpp"
 
 #include "Core/Utility/Math.hpp"
 #include "Graphics/D3D12/D3D12Common.hpp"
@@ -10,12 +10,12 @@
 
 namespace GEngine::RenderPass {
 
-GaussianBlurPass::GaussianBlurPass(Device& device)
+BlurPass::BlurPass(Device& device)
     : m_RootSignature(CreateRootSignature(device)), m_PipelineState(CreatePipelineState(device, m_RootSignature)) {}
 
-RootSignature GaussianBlurPass::CreateRootSignature(Device& device) {
+RootSignature BlurPass::CreateRootSignature(Device& device) {
     CD3DX12_ROOT_PARAMETER1 rootParams[3]{};
-    rootParams[0].InitAsConstants(RootConstantCount<GaussianBlurConstants>, 0);
+    rootParams[0].InitAsConstants(RootConstantCount<BlurConstants>, 0);
     rootParams[1].InitAsConstantBufferView(1);
     rootParams[2].InitAsConstantBufferView(2);
 
@@ -27,8 +27,8 @@ RootSignature GaussianBlurPass::CreateRootSignature(Device& device) {
     return RootSignature(device, rootSigDesc);
 }
 
-PipelineState GaussianBlurPass::CreatePipelineState(Device& device, const RootSignature& rootSignature) {
-    const Shader computeShader{"Assets/Shaders/gaussian_blur_cs.cso"};
+PipelineState BlurPass::CreatePipelineState(Device& device, const RootSignature& rootSignature) {
+    const Shader computeShader{"Assets/Shaders/blur_cs.cso"};
 
     D3D12_COMPUTE_PIPELINE_STATE_DESC psoDesc{
         .pRootSignature = rootSignature.Get(),
@@ -38,7 +38,7 @@ PipelineState GaussianBlurPass::CreatePipelineState(Device& device, const RootSi
     return PipelineState(device, psoDesc);
 }
 
-void GaussianBlurPass::UploadWeights(Buffer& weightsBuffer, const GaussianBlurSettings& settings) const {
+void BlurPass::UploadWeights(Buffer& weightsBuffer, const GaussianBlurSettings& settings) const {
     GaussianWeights weights{};
     for (uint32_t i = 0; i < kMaxOffset; i += 4) {
         DirectX::XMFLOAT4& packedWeights = weights.Weights[i / 4];
@@ -52,12 +52,12 @@ void GaussianBlurPass::UploadWeights(Buffer& weightsBuffer, const GaussianBlurSe
     weightsBuffer.Unmap();
 }
 
-void GaussianBlurPass::Dispatch(CommandList& commandList, uint32_t inputSrvIndex, const Texture& outputTexture,
+void BlurPass::Dispatch(CommandList& commandList, uint32_t inputSrvIndex, const Texture& outputTexture,
                                 bool horizontal, const Buffer& sceneInfoBuffer, const Buffer& weightsBuffer,
                                 const GaussianBlurSettings& settings) {
     auto* cmdList = commandList.GetHandle();
 
-    const GaussianBlurConstants constants{
+    const BlurConstants constants{
         .InputIndex = inputSrvIndex,
         .OutputIndex = outputTexture.GetUavIndex(),
         .Horizontal = horizontal ? 1u : 0u,
@@ -69,7 +69,7 @@ void GaussianBlurPass::Dispatch(CommandList& commandList, uint32_t inputSrvIndex
 
     cmdList->SetComputeRootSignature(m_RootSignature.Get());
     cmdList->SetPipelineState(m_PipelineState.Get());
-    cmdList->SetComputeRoot32BitConstants(0, RootConstantCount<GaussianBlurConstants>, &constants, 0);
+    cmdList->SetComputeRoot32BitConstants(0, RootConstantCount<BlurConstants>, &constants, 0);
     cmdList->SetComputeRootConstantBufferView(1, sceneInfoBuffer.GetGPUVirtualAddress());
     cmdList->SetComputeRootConstantBufferView(2, weightsBuffer.GetGPUVirtualAddress());
     cmdList->Dispatch(groupCountX, groupCountY, 1);

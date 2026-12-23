@@ -7,7 +7,7 @@
 #include "Graphics/D3D12/PipelineState.hpp"
 #include "Graphics/D3D12/RootSignature.hpp"
 #include "Graphics/D3D12/Texture.hpp"
-#include "Interop/GaussianBlur.h"
+#include "Interop/Blur.h"
 
 #include <array>
 
@@ -21,11 +21,11 @@ struct GaussianBlurSettings {
     bool operator==(const GaussianBlurSettings&) const = default;
 };
 
-class GaussianBlurPass {
+class BlurPass {
   public:
-    explicit GaussianBlurPass(Device& device);
+    explicit BlurPass(Device& device);
 
-    GE_NO_COPY_NO_MOVE(GaussianBlurPass)
+    GE_NO_COPY_NO_MOVE(BlurPass)
 
     void UploadWeights(Buffer& weightsBuffer, const GaussianBlurSettings& settings) const;
 

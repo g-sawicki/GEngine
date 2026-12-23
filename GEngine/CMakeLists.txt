@@ -20,7 +20,7 @@ compile_shader("skybox.hlsl" "VSMain" "vs_6_6" "skybox_vs.cso")
 compile_shader("skybox.hlsl" "PSMain" "ps_6_6" "skybox_ps.cso")
 compile_shader("ssao.hlsl" "SSAOCS" "cs_6_6" "ssao_cs.cso")
 compile_shader("taa_resolve.hlsl" "TAAResolveCS" "cs_6_6" "taa_resolve_cs.cso")
-compile_shader("gaussian_blur.hlsl" "GaussianBlurCS" "cs_6_6" "gaussian_blur_cs.cso")
+compile_shader("blur.hlsl" "BlurCS" "cs_6_6" "blur_cs.cso")
 compile_shader("equirectangular_to_cubemap.hlsl" "VSMain" "vs_6_6" "equirectangular_to_cubemap_vs.cso")
 compile_shader("equirectangular_to_cubemap.hlsl" "PSMain" "ps_6_6" "equirectangular_to_cubemap_ps.cso")
 
@@ -42,7 +42,7 @@ set(GENGINE_SHADERS
     "${SHADER_GEN_DIR}/skybox_ps.cso"
     "${SHADER_GEN_DIR}/ssao_cs.cso"
     "${SHADER_GEN_DIR}/taa_resolve_cs.cso"
-    "${SHADER_GEN_DIR}/gaussian_blur_cs.cso"
+    "${SHADER_GEN_DIR}/blur_cs.cso"
     "${SHADER_GEN_DIR}/equirectangular_to_cubemap_vs.cso"
     "${SHADER_GEN_DIR}/equirectangular_to_cubemap_ps.cso"
 )
@@ -60,7 +60,7 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Assets/Shaders/Interop/DeferredLighting.h"
     "Assets/Shaders/Interop/ForwardLighting.h"
     "Assets/Shaders/Interop/Fxaa.h"
-    "Assets/Shaders/Interop/GaussianBlur.h"
+    "Assets/Shaders/Interop/Blur.h"
     "Assets/Shaders/Interop/GBuffer.h"
     "Assets/Shaders/Interop/Light.h"
     "Assets/Shaders/Interop/ShadowPass.h"
@@ -129,8 +129,8 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Source/Rendering/RenderPass/ForwardLightingPass.hpp"
     "Source/Rendering/RenderPass/FxaaPass.cpp"
     "Source/Rendering/RenderPass/FxaaPass.hpp"
-    "Source/Rendering/RenderPass/GaussianBlurPass.cpp"
-    "Source/Rendering/RenderPass/GaussianBlurPass.hpp"
+    "Source/Rendering/RenderPass/BlurPass.cpp"
+    "Source/Rendering/RenderPass/BlurPass.hpp"
     "Source/Rendering/RenderPass/GBufferPass.cpp"
     "Source/Rendering/RenderPass/GBufferPass.hpp"
     "Source/Rendering/RenderPass/MotionVectorsResolvePass.cpp"

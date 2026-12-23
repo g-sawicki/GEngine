@@ -26,7 +26,7 @@
 #include "Rendering/RenderPass/ForwardLightingPass.hpp"
 #include "Rendering/RenderPass/FxaaPass.hpp"
 #include "Rendering/RenderPass/GBufferPass.hpp"
-#include "Rendering/RenderPass/GaussianBlurPass.hpp"
+#include "Rendering/RenderPass/BlurPass.hpp"
 #include "Rendering/RenderPass/MotionVectorsResolvePass.hpp"
 #include "Rendering/RenderPass/SSAOPass.hpp"
 #include "Rendering/RenderPass/ShadowPass.hpp"
@@ -178,7 +178,7 @@ class Renderer {
     RenderPass::GBufferPass m_GBufferPass;
     RenderPass::MotionVectorsResolvePass m_MotionVectorsResolvePass;
     RenderPass::SSAOPass m_SSAOPass;
-    RenderPass::GaussianBlurPass m_GaussianBlurPass;
+    RenderPass::BlurPass m_BlurPass;
     RenderPass::DeferredLightingPass m_DeferredLightingPass;
     RenderPass::BloomPass m_BloomPass;
     RenderPass::ToneMapPass m_ToneMapPass;

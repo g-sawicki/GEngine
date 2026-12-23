@@ -149,7 +149,7 @@ Renderer::Renderer(HWND hwnd, uint32_t width, uint32_t height, const DeviceDesc&
       m_ShadowPass(m_Device, m_ShadowMapTexture.GetDesc().Format),
       m_ForwardLightingPass(m_Device, m_HdrTexture.GetDesc().Format, m_DepthTexture.GetDesc().Format),
       m_GBufferPass(m_Device, m_DepthTexture.GetDesc().Format), m_MotionVectorsResolvePass(m_Device),
-      m_SSAOPass(m_Device, m_UploadEngine), m_GaussianBlurPass(m_Device), m_DeferredLightingPass(m_Device),
+      m_SSAOPass(m_Device, m_UploadEngine), m_BlurPass(m_Device), m_DeferredLightingPass(m_Device),
       m_BloomPass(m_Device), m_ToneMapPass(m_Device), m_FxaaPass(m_Device),
       m_TAAResolvePass(m_Device),
       m_SkyboxRenderer(m_Device, m_UploadEngine, m_GpuResources, m_HdrTexture.GetDesc().Format,
@@ -512,7 +512,7 @@ void Renderer::Render(const Scene& scene, AssetManager& assetManager, UI::Overla
         cmdList->ResourceBarrier(static_cast<UINT>(std::size(afterMotionVectorsResolve)), afterMotionVectorsResolve);
 
         if (!frame.HasUploadedGaussianBlurWeights || frame.UploadedGaussianBlurSettings != m_Settings.SSAOBlur) {
-            m_GaussianBlurPass.UploadWeights(*frame.GaussianBlurWeightsConstantBuffer, m_Settings.SSAOBlur);
+            m_BlurPass.UploadWeights(*frame.GaussianBlurWeightsConstantBuffer, m_Settings.SSAOBlur);
             frame.UploadedGaussianBlurSettings = m_Settings.SSAOBlur;
             frame.HasUploadedGaussianBlurWeights = true;
         }
@@ -527,14 +527,14 @@ void Renderer::Render(const Scene& scene, AssetManager& assetManager, UI::Overla
 
         TransitionResource(cmdList, m_BlurredAmbientOcclusionTexture.GetResource(),
                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-        m_GaussianBlurPass.Dispatch(*frame.CommandList, m_AmbientOcclusionTexture.GetSrvIndex(),
+        m_BlurPass.Dispatch(*frame.CommandList, m_AmbientOcclusionTexture.GetSrvIndex(),
                                     m_BlurredAmbientOcclusionTexture, true, *frame.SceneInfoConstantBuffer,
                                     *frame.GaussianBlurWeightsConstantBuffer, m_Settings.SSAOBlur);
         TransitionResource(cmdList, m_BlurredAmbientOcclusionTexture.GetResource(),
                            D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         TransitionResource(cmdList, m_AmbientOcclusionTexture.GetResource(),
                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-        m_GaussianBlurPass.Dispatch(*frame.CommandList, m_BlurredAmbientOcclusionTexture.GetSrvIndex(),
+        m_BlurPass.Dispatch(*frame.CommandList, m_BlurredAmbientOcclusionTexture.GetSrvIndex(),
                                     m_AmbientOcclusionTexture, false, *frame.SceneInfoConstantBuffer,
                                     *frame.GaussianBlurWeightsConstantBuffer, m_Settings.SSAOBlur);
         TransitionResource(cmdList, m_AmbientOcclusionTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,

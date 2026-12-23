@@ -1,11 +1,11 @@
-#ifndef SHADER_INTEROP_GAUSSIAN_BLUR_H
-#define SHADER_INTEROP_GAUSSIAN_BLUR_H
+#ifndef SHADER_INTEROP_BLUR_H
+#define SHADER_INTEROP_BLUR_H
 
 #include "Interop.h"
 
 INTEROP_CONSTANT uint32_t kMaxOffset = 64;
 
-struct GaussianBlurConstants {
+struct BlurConstants {
     uint32_t InputIndex;
     uint32_t OutputIndex;
     uint32_t Horizontal;
@@ -16,4 +16,4 @@ struct GaussianWeights {
     float4 Weights[kMaxOffset / 4];
 };
 
-#endif // SHADER_INTEROP_GAUSSIAN_BLUR_H
+#endif // SHADER_INTEROP_BLUR_H
