@@ -2,12 +2,10 @@
 
 #include "Application.hpp"
 #include "CommandLine.hpp"
-#include "Interop/SSAO.h"
 #include "Log.hpp"
 #include "UI/ImGui/Backends/Win32/ImGuiWin32PlatformBackend.hpp"
 #include "UI/ImGui/ImGuiLayer.hpp"
-
-#include <imgui.h>
+#include "UI/RendererSettingsWindow.hpp"
 
 namespace GEngine {
 
@@ -62,7 +60,7 @@ int Application::Run() {
         m_UiOverlay->BeginFrame();
         OnUpdate(deltaTime);
         OnBuildUI();
-        BuildRendererUI();
+        UI::BuildRendererSettingsWindow(m_Renderer->GetSettings());
         Render();
 
         // Check for device removal after present
@@ -81,49 +79,6 @@ int Application::Run() {
 void Application::OnInit() {}
 
 void Application::OnBuildUI() {}
-
-void Application::BuildRendererUI() {
-    RendererSettings& settings = m_Renderer->GetSettings();
-    ImGui::Begin("Renderer");
-    if (ImGui::RadioButton("Forward", settings.Mode == RenderMode::Forward))
-        settings.Mode = RenderMode::Forward;
-    ImGui::SameLine();
-    if (ImGui::RadioButton("Deferred", settings.Mode == RenderMode::Deferred))
-        settings.Mode = RenderMode::Deferred;
-
-    ImGui::SeparatorText("SSAO");
-    ImGui::BeginDisabled(settings.Mode != RenderMode::Deferred);
-    ImGui::SliderFloat("Radius", &settings.SSAO.SampleRadius, 0.01f, 1.0f, "%.3f");
-    ImGui::EndDisabled();
-
-    ImGui::SeparatorText("Anti-aliasing");
-    AntiAliasingSettings& antiAliasing = settings.AntiAliasing;
-    if (ImGui::RadioButton("None", antiAliasing.Mode == AntiAliasingMode::None))
-        antiAliasing.Mode = AntiAliasingMode::None;
-    ImGui::SameLine();
-    if (ImGui::RadioButton("FXAA", antiAliasing.Mode == AntiAliasingMode::Fxaa))
-        antiAliasing.Mode = AntiAliasingMode::Fxaa;
-    ImGui::SameLine();
-    if (ImGui::RadioButton("TAA", antiAliasing.Mode == AntiAliasingMode::Taa))
-        antiAliasing.Mode = AntiAliasingMode::Taa;
-
-    if (antiAliasing.Mode == AntiAliasingMode::Fxaa) {
-        ImGui::SliderFloat("Subpixel", &antiAliasing.Fxaa.Subpix, 0.0f, 1.0f);
-        ImGui::SliderFloat("Edge threshold", &antiAliasing.Fxaa.EdgeThreshold, 0.063f, 0.333f);
-        ImGui::SliderFloat("Edge threshold min", &antiAliasing.Fxaa.EdgeThresholdMin, 0.0312f, 0.0833f);
-    } else if (antiAliasing.Mode == AntiAliasingMode::Taa) {
-        ImGui::TextUnformatted("Jitter samples");
-        ImGui::SameLine();
-        if (ImGui::RadioButton("8", antiAliasing.Taa.JitterSampleCount == 8))
-            antiAliasing.Taa.JitterSampleCount = 8;
-        ImGui::SameLine();
-        if (ImGui::RadioButton("16", antiAliasing.Taa.JitterSampleCount == 16))
-            antiAliasing.Taa.JitterSampleCount = 16;
-        ImGui::SliderFloat("Blend factor", &antiAliasing.Taa.BlendFactor, 0.02f, 0.5f);
-    }
-
-    ImGui::End();
-}
 
 bool Application::WantsUiMouseCapture() const noexcept {
     return m_UiOverlay && m_UiOverlay->WantsMouseCapture();

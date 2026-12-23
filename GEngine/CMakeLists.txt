@@ -173,6 +173,8 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Source/UI/ImGui/ImGuiBackend.hpp"
     "Source/UI/ImGui/ImGuiLayer.cpp"
     "Source/UI/ImGui/ImGuiLayer.hpp"
+    "Source/UI/RendererSettingsWindow.cpp"
+    "Source/UI/RendererSettingsWindow.hpp"
 
     # "Source/Scene/AssetCache.cpp"
     # "Source/Scene/AssetCache.hpp"
