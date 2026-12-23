@@ -25,7 +25,7 @@ class UploadEngine {
     GE_NO_COPY_NO_MOVE(UploadEngine);
 
     void Begin();
-    void Submit(bool wait = true);
+    void Submit();
 
     void UploadTexture(Texture& dst, std::span<const SubresourceData> subresources);
     void UploadBuffer(Buffer& dst, const void* data, UINT64 size);

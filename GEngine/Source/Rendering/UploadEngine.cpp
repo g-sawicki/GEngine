@@ -44,7 +44,7 @@ void UploadEngine::Begin() {
     m_BatchActive = true;
 }
 
-void UploadEngine::Submit(const bool wait) {
+void UploadEngine::Submit() {
     assert(m_BatchActive);
     m_BatchActive = false;
 
@@ -53,8 +53,7 @@ void UploadEngine::Submit(const bool wait) {
     m_Queue.ExecuteCommandLists(commandLists);
 
     const uint64_t fenceValue = m_Fence.Signal(m_Queue.GetHandle());
-    if (wait)
-        m_Fence.WaitForValue(fenceValue);
+    m_Fence.WaitForValue(fenceValue);
 
     m_StagingChunks.clear();
 }
