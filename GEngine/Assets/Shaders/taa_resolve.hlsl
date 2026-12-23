@@ -42,6 +42,8 @@ void TAAResolveCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     float3 historyColor = historyTexture.SampleLevel(linearClampSampler, previousUV, 0);
     historyColor = clamp(historyColor, minColor, maxColor);
 
-    const float3 newColor = lerp(historyColor, hdrColor, constantsCB.BlendFactor);
+    const float currentWeight = constantsCB.BlendFactor / (1.0f + Luminance(hdrColor));
+    const float historyWeight = (1.0f - constantsCB.BlendFactor) / (1.0f + Luminance(historyColor));
+    const float3 newColor = (hdrColor * currentWeight + historyColor * historyWeight) / (currentWeight + historyWeight);
     outputTexture[pixelCoords] = float4(newColor, 1.0f);
 }
