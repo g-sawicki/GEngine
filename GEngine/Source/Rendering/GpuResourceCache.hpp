@@ -29,10 +29,6 @@ class GpuResourceCache {
     [[nodiscard]] const GpuModel* FindModel(uint32_t cpuModelId) const noexcept;
     [[nodiscard]] bool HasModel(uint32_t cpuModelId) const noexcept;
 
-    [[nodiscard]] uint32_t GetDefaultAlbedoIndex() const noexcept;
-    [[nodiscard]] uint32_t GetDefaultNormalIndex() const noexcept;
-    [[nodiscard]] uint32_t GetDefaultRoughnessMetallicIndex() const noexcept;
-
   private:
     void EnsureDefaultTextures();
     void StageMeshGeometry(MeshGPU& outGeometry, const Mesh& mesh);

@@ -149,16 +149,4 @@ bool GpuResourceCache::HasModel(const uint32_t cpuModelId) const noexcept {
     return m_Models.contains(cpuModelId);
 }
 
-uint32_t GpuResourceCache::GetDefaultAlbedoIndex() const noexcept {
-    return m_DefaultAlbedo ? m_DefaultAlbedo->GetSrvIndex() : INVALID_BINDLESS_INDEX;
-}
-
-uint32_t GpuResourceCache::GetDefaultNormalIndex() const noexcept {
-    return m_DefaultNormal ? m_DefaultNormal->GetSrvIndex() : INVALID_BINDLESS_INDEX;
-}
-
-uint32_t GpuResourceCache::GetDefaultRoughnessMetallicIndex() const noexcept {
-    return m_DefaultRoughnessMetallic ? m_DefaultRoughnessMetallic->GetSrvIndex() : INVALID_BINDLESS_INDEX;
-}
-
 } // namespace GEngine
