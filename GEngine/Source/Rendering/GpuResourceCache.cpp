@@ -81,28 +81,25 @@ std::shared_ptr<Texture> GpuResourceCache::CreateTextureFromSource(const Texture
     return texture;
 }
 
-void GpuResourceCache::StageMeshGeometry(MeshGPU& outGeometry, const Mesh& mesh) {
-    outGeometry.VertexStride = static_cast<UINT>(sizeof(Vertex));
-    outGeometry.IndexCount = static_cast<UINT>(mesh.Indices.size());
-    outGeometry.BoundingBox = mesh.BoundingBox;
+MeshGPU GpuResourceCache::StageMesh(const Mesh& mesh) {
+    MeshGPU meshGpu;
+    meshGpu.VertexStride = static_cast<UINT>(sizeof(Vertex));
+    meshGpu.IndexCount = static_cast<UINT>(mesh.Indices.size());
+    meshGpu.BoundingBox = mesh.BoundingBox;
 
     if (!mesh.Vertices.empty()) {
         const UINT64 vertexBytes = mesh.Vertices.size() * sizeof(Vertex);
         const BufferDesc vbDesc{.Size = vertexBytes, .HeapType = D3D12_HEAP_TYPE_DEFAULT};
-        outGeometry.VertexBuffer = Buffer{m_Device, vbDesc};
-        m_UploadEngine.UploadBuffer(outGeometry.VertexBuffer, mesh.Vertices.data(), vertexBytes);
+        meshGpu.VertexBuffer = Buffer{m_Device, vbDesc};
+        m_UploadEngine.UploadBuffer(meshGpu.VertexBuffer, mesh.Vertices.data(), vertexBytes);
     }
     if (!mesh.Indices.empty()) {
         const UINT64 indexBytes = mesh.Indices.size() * sizeof(uint32_t);
         const BufferDesc ibDesc{.Size = indexBytes, .HeapType = D3D12_HEAP_TYPE_DEFAULT};
-        outGeometry.IndexBuffer = Buffer{m_Device, ibDesc};
-        m_UploadEngine.UploadBuffer(outGeometry.IndexBuffer, mesh.Indices.data(), indexBytes);
+        meshGpu.IndexBuffer = Buffer{m_Device, ibDesc};
+        m_UploadEngine.UploadBuffer(meshGpu.IndexBuffer, mesh.Indices.data(), indexBytes);
     }
-}
 
-MeshGPU GpuResourceCache::StageMesh(const Mesh& mesh) {
-    MeshGPU meshGpu;
-    StageMeshGeometry(meshGpu, mesh);
     return meshGpu;
 }
 
@@ -126,7 +123,7 @@ void GpuResourceCache::StageModel(const Model& model, const uint32_t cpuModelId)
 
     for (const Mesh& mesh : model.Meshes) {
         GpuMesh gpuMesh;
-        StageMeshGeometry(gpuMesh.Geometry, mesh);
+        gpuMesh.Geometry = StageMesh(mesh);
 
         assert(mesh.MaterialIndex < model.Materials.size());
         const Material& material = model.Materials[mesh.MaterialIndex];

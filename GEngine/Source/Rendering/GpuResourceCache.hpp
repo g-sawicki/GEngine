@@ -31,7 +31,6 @@ class GpuResourceCache {
 
   private:
     void EnsureDefaultTextures();
-    void StageMeshGeometry(MeshGPU& outGeometry, const Mesh& mesh);
     std::shared_ptr<Texture> CreateTextureFromSource(const TextureSource& source);
     std::shared_ptr<Texture> CreateTexture(const Image& image, bool isSRGB);
 
