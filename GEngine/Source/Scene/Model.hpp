@@ -18,17 +18,10 @@ struct Vertex {
 };
 
 // Texture
-struct TexturePath {
-    std::filesystem::path Path{};
+struct TextureSource {
+    std::variant<std::filesystem::path, std::vector<uint8_t>> Data;
     bool IsSRGB{};
 };
-
-struct TextureEmbedded {
-    std::vector<uint8_t> Buffer{};
-    bool IsSRGB{};
-};
-
-using TextureSource = std::variant<std::monostate, TexturePath, TextureEmbedded>;
 
 // Material
 struct Material {

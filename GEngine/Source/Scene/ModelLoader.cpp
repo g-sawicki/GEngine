@@ -127,12 +127,12 @@ int32_t ModelLoader::ProcessTexture(const aiMaterial* material, aiTextureType ty
             const auto* pixels = reinterpret_cast<const uint8_t*>(embedded->pcData);
             const size_t pixelBytes = static_cast<size_t>(embedded->mWidth) * embedded->mHeight * 4;
             m_Model.Textures.push_back(
-                TextureEmbedded{.Buffer = std::vector<uint8_t>(pixels, pixels + pixelBytes), .IsSRGB = isSRGB});
+                TextureSource{.Data = std::vector<uint8_t>(pixels, pixels + pixelBytes), .IsSRGB = isSRGB});
         } else {
             // Compressed data (PNG/JPEG/...)
             const auto* bytes = reinterpret_cast<const uint8_t*>(embedded->pcData);
             m_Model.Textures.push_back(
-                TextureEmbedded{.Buffer = std::vector<uint8_t>(bytes, bytes + embedded->mWidth), .IsSRGB = isSRGB});
+                TextureSource{.Data = std::vector<uint8_t>(bytes, bytes + embedded->mWidth), .IsSRGB = isSRGB});
         }
         m_TextureEmbeddedToIndexMap[embedded] = textureIndex;
     } else {
@@ -144,7 +144,7 @@ int32_t ModelLoader::ProcessTexture(const aiMaterial* material, aiTextureType ty
         if (!textureFile.is_absolute())
             textureFile = m_ModelDirectory / textureFile;
 
-        m_Model.Textures.push_back(TexturePath{.Path = std::move(textureFile), .IsSRGB = isSRGB});
+        m_Model.Textures.push_back(TextureSource{.Data = std::move(textureFile), .IsSRGB = isSRGB});
         m_TexturePathToIndexMap[pathString] = textureIndex;
     }
 

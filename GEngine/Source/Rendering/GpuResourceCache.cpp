@@ -20,10 +20,10 @@ namespace {
 
 [[nodiscard]] std::optional<Image> DecodeImage(const TextureSource& source) {
     try {
-        if (const auto* file = std::get_if<TexturePath>(&source))
-            return Image{file->Path};
-        if (const auto* embedded = std::get_if<TextureEmbedded>(&source))
-            return Image{embedded->Buffer.data(), embedded->Buffer.size()};
+        if (const auto* path = std::get_if<std::filesystem::path>(&source.Data))
+            return Image{*path};
+        const auto& bytes = std::get<std::vector<uint8_t>>(source.Data);
+        return Image{bytes.data(), bytes.size()};
     } catch (const std::exception& e) {
         GE_CORE_WARN("{}", e.what());
     }
@@ -62,22 +62,18 @@ std::shared_ptr<Texture> GpuResourceCache::CreateTexture(const Image& image, con
 }
 
 std::shared_ptr<Texture> GpuResourceCache::CreateTextureFromSource(const TextureSource& source) {
-    bool isSRGB{};
     std::string dedupKey;
-    if (const auto* file = std::get_if<TexturePath>(&source)) {
-        isSRGB = file->IsSRGB;
-        dedupKey = file->Path.string() + (isSRGB ? "#srgb" : "#linear");
+    if (const auto* path = std::get_if<std::filesystem::path>(&source.Data)) {
+        dedupKey = path->string() + (source.IsSRGB ? "#srgb" : "#linear");
         if (auto it = m_Textures.find(dedupKey); it != m_Textures.end())
             return it->second;
-    } else if (const auto* embedded = std::get_if<TextureEmbedded>(&source)) {
-        isSRGB = embedded->IsSRGB;
     }
 
     const std::optional<Image> image = DecodeImage(source);
     if (!image)
         return {};
 
-    std::shared_ptr<Texture> texture = CreateTexture(*image, isSRGB);
+    std::shared_ptr<Texture> texture = CreateTexture(*image, source.IsSRGB);
     if (!dedupKey.empty())
         m_Textures[dedupKey] = texture;
     return texture;

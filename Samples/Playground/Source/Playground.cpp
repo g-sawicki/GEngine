@@ -55,7 +55,7 @@ void Playground::OnInit() {
 
     const std::filesystem::path containerTexturePath{"Assets\\Textures\\Container\\container2.png"};
     const GEngine::Material containerMaterial{.BaseColorTextureIndex = 0};
-    const GEngine::TexturePath containerTexture{.Path = containerTexturePath, .IsSRGB = true};
+    const GEngine::TextureSource containerTexture{.Data = containerTexturePath, .IsSRGB = true};
 
     GEngine::AssetManager& assetManager = m_AssetManager;
 
