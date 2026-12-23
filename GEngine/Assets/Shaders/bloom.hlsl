@@ -1,10 +1,11 @@
 #include "Interop/Common.h"
 #include "Interop/Bloom.h"
+#include "Interop/BlurKernel.h"
 #include "math.hlsli"
 
 ConstantBuffer<BloomConstants> constantsCB : register(b0);
 ConstantBuffer<SceneInfo> sceneInfoCB : register(b1);
-ConstantBuffer<BloomWeights> bloomWeightsCB : register(b2);
+ConstantBuffer<BlurWeights> blurWeightsCB : register(b2);
 
 float3 ExtractBrightPass(float3 color, float threshold) {
     const float luminance = Luminance(color);
@@ -26,14 +27,14 @@ void BloomCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     const int2 maximum = int2(sceneInfoCB.screenResolution) - 1;
 
     float3 color = 0.0f;
-    for (int offset = -int(constantsCB.WeightCount); offset <= int(constantsCB.WeightCount); ++offset) {
+    for (int offset = -int(constantsCB.Radius); offset <= int(constantsCB.Radius); ++offset) {
         const int2 samplePixel = clamp(int2(pixelCoords) + axis * offset, int2(0, 0), maximum);
         float3 sampleColor = inputTexture[uint2(samplePixel)];
         if (constantsCB.Horizontal != 0)
             sampleColor = ExtractBrightPass(sampleColor, constantsCB.Threshold);
 
         const uint weightIndex = abs(offset);
-        const float weight = bloomWeightsCB.Weights[weightIndex / 4][weightIndex % 4];
+        const float weight = blurWeightsCB.Weights[weightIndex / 4][weightIndex % 4];
         color += sampleColor * weight;
     }
 

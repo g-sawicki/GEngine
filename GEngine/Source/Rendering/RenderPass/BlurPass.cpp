@@ -6,8 +6,6 @@
 #include "Graphics/D3D12/D3D12Common.hpp"
 #include "Graphics/D3D12/Shader.hpp"
 
-#include <algorithm>
-
 namespace GEngine::RenderPass {
 
 BlurPass::BlurPass(Device& device)
@@ -38,30 +36,15 @@ PipelineState BlurPass::CreatePipelineState(Device& device, const RootSignature&
     return PipelineState(device, psoDesc);
 }
 
-void BlurPass::UploadWeights(Buffer& weightsBuffer, const GaussianBlurSettings& settings) const {
-    GaussianWeights weights{};
-    for (uint32_t i = 0; i < kMaxOffset; i += 4) {
-        DirectX::XMFLOAT4& packedWeights = weights.Weights[i / 4];
-        packedWeights.x = settings.Weights[i];
-        packedWeights.y = settings.Weights[i + 1];
-        packedWeights.z = settings.Weights[i + 2];
-        packedWeights.w = settings.Weights[i + 3];
-    }
-    auto* weightsData = static_cast<GaussianWeights*>(weightsBuffer.Map());
-    *weightsData = weights;
-    weightsBuffer.Unmap();
-}
-
-void BlurPass::Dispatch(CommandList& commandList, uint32_t inputSrvIndex, const Texture& outputTexture,
-                                bool horizontal, const Buffer& sceneInfoBuffer, const Buffer& weightsBuffer,
-                                const GaussianBlurSettings& settings) {
+void BlurPass::Dispatch(CommandList& commandList, uint32_t inputSrvIndex, const Texture& outputTexture, bool horizontal,
+                        const Buffer& sceneInfoBuffer, D3D12_GPU_VIRTUAL_ADDRESS blurWeights, uint32_t radius) {
     auto* cmdList = commandList.GetHandle();
 
     const BlurConstants constants{
         .InputIndex = inputSrvIndex,
         .OutputIndex = outputTexture.GetUavIndex(),
         .Horizontal = horizontal ? 1u : 0u,
-        .WeightCount = std::min(settings.WeightCount, kMaxOffset - 1),
+        .Radius = radius,
     };
 
     const UINT groupCountX = DivideRoundUp(outputTexture.GetDesc().Width, 8u);
@@ -71,7 +54,7 @@ void BlurPass::Dispatch(CommandList& commandList, uint32_t inputSrvIndex, const 
     cmdList->SetPipelineState(m_PipelineState.Get());
     cmdList->SetComputeRoot32BitConstants(0, RootConstantCount<BlurConstants>, &constants, 0);
     cmdList->SetComputeRootConstantBufferView(1, sceneInfoBuffer.GetGPUVirtualAddress());
-    cmdList->SetComputeRootConstantBufferView(2, weightsBuffer.GetGPUVirtualAddress());
+    cmdList->SetComputeRootConstantBufferView(2, blurWeights);
     cmdList->Dispatch(groupCountX, groupCountY, 1);
 }
 

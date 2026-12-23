@@ -5,6 +5,7 @@
 #include "Core/Utility/Image.hpp"
 #include "Core/Utility/MersenneTwister.hpp"
 #include "Core/Utility/Timer.hpp"
+#include "Rendering/BlurKernel.hpp"
 #include "Rendering/Components.hpp"
 #include "Rendering/MeshFactory.hpp"
 #include "Scene/Light.hpp"
@@ -15,6 +16,32 @@
 #include <cmath>
 
 using namespace DirectX;
+
+namespace {
+
+void BuildBlurKernelUI(GEngine::BlurKernel& kernel) {
+    constexpr const char* distributions[]{"Gaussian", "Box", "Triangle"};
+    GEngine::BlurKernelSettings settings = kernel.GetSettings();
+
+    int distribution = static_cast<int>(settings.Distribution);
+    bool changed = ImGui::Combo("Distribution", &distribution, distributions, IM_ARRAYSIZE(distributions));
+    settings.Distribution = static_cast<GEngine::BlurDistribution>(distribution);
+
+    int radius = static_cast<int>(settings.Radius);
+    changed |= ImGui::SliderInt("Radius", &radius, 0, static_cast<int>(GEngine::BlurKernel::MaxRadius), "%d",
+                                ImGuiSliderFlags_AlwaysClamp);
+    settings.Radius = static_cast<uint32_t>(radius);
+
+    ImGui::BeginDisabled(settings.Distribution != GEngine::BlurDistribution::Gaussian);
+    changed |= ImGui::SliderFloat("Sigma", &settings.Sigma, 0.1f, 32.0f, "%.2f",
+                                  ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+    ImGui::EndDisabled();
+
+    if (changed)
+        kernel = GEngine::BlurKernel(settings);
+}
+
+} // namespace
 
 Playground::Playground(Specification specification) : Application(specification) {
     GEngine::Camera& camera = m_Scene.CreateCamera({
@@ -119,6 +146,15 @@ void Playground::OnBuildUI() {
         if (ImGui::CollapsingHeader("Bloom")) {
             ImGui::SliderFloat("Threshold", &settings.Bloom.Threshold, 0.0f, 5.0f);
             ImGui::SliderFloat("Intensity", &settings.Bloom.Intensity, 0.0f, 3.0f);
+            ImGui::PushID("Bloom");
+            BuildBlurKernelUI(settings.Bloom.Blur);
+            ImGui::PopID();
+        }
+
+        if (ImGui::CollapsingHeader("SSAO blur")) {
+            ImGui::PushID("SSAO blur");
+            BuildBlurKernelUI(settings.SSAO.Blur);
+            ImGui::PopID();
         }
 
         if (ImGui::CollapsingHeader("Tone mapping")) {

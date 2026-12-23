@@ -129,6 +129,13 @@ constexpr uint32_t kAmbientOcclusionScale = 2;
 
 constexpr size_t kTransientLinearAllocatorSize = 16 * 1024 * 1024;
 
+template <typename T>
+[[nodiscard]] D3D12_GPU_VIRTUAL_ADDRESS UploadConstants(LinearAllocator& allocator, const T& constants) {
+    const LinearAllocation allocation = allocator.Allocate(sizeof(T), D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
+    std::memcpy(allocation.CpuAddress, &constants, sizeof(T));
+    return allocation.GpuAddress;
+}
+
 } // namespace
 
 Renderer::Renderer(HWND hwnd, uint32_t width, uint32_t height, const DeviceDesc& deviceDesc, uint32_t shadowMapSize)
@@ -150,8 +157,7 @@ Renderer::Renderer(HWND hwnd, uint32_t width, uint32_t height, const DeviceDesc&
       m_ForwardLightingPass(m_Device, m_HdrTexture.GetDesc().Format, m_DepthTexture.GetDesc().Format),
       m_GBufferPass(m_Device, m_DepthTexture.GetDesc().Format), m_MotionVectorsResolvePass(m_Device),
       m_SSAOPass(m_Device, m_UploadEngine), m_BlurPass(m_Device), m_DeferredLightingPass(m_Device),
-      m_BloomPass(m_Device), m_ToneMapPass(m_Device), m_FxaaPass(m_Device),
-      m_TAAResolvePass(m_Device),
+      m_BloomPass(m_Device), m_ToneMapPass(m_Device), m_FxaaPass(m_Device), m_TAAResolvePass(m_Device),
       m_SkyboxRenderer(m_Device, m_UploadEngine, m_GpuResources, m_HdrTexture.GetDesc().Format,
                        m_DepthTexture.GetDesc().Format) {}
 
@@ -168,16 +174,6 @@ Renderer::FrameResources Renderer::CreateFrameResources() {
                                          .HeapType = D3D12_HEAP_TYPE_UPLOAD,
                                          .MiscFlags = BufferMiscFlags::ConstantBuffer};
         frameResource.SceneInfoConstantBuffer = std::make_unique<Buffer>(m_Device, sceneInfoCbDesc);
-
-        const BufferDesc gaussianBlurWeightsCbDesc{.Size = sizeof(GaussianWeights),
-                                                   .HeapType = D3D12_HEAP_TYPE_UPLOAD,
-                                                   .MiscFlags = BufferMiscFlags::ConstantBuffer};
-        frameResource.GaussianBlurWeightsConstantBuffer = std::make_unique<Buffer>(m_Device, gaussianBlurWeightsCbDesc);
-
-        const BufferDesc bloomWeightsCbDesc{.Size = sizeof(BloomWeights),
-                                            .HeapType = D3D12_HEAP_TYPE_UPLOAD,
-                                            .MiscFlags = BufferMiscFlags::ConstantBuffer};
-        frameResource.BloomWeightsConstantBuffer = std::make_unique<Buffer>(m_Device, bloomWeightsCbDesc);
 
         const BufferDesc cascadedShadowMapsDataCbDesc{.Size = sizeof(CascadedShadowMapsData),
                                                       .HeapType = D3D12_HEAP_TYPE_UPLOAD,
@@ -511,12 +507,6 @@ void Renderer::Render(const Scene& scene, AssetManager& assetManager, UI::Overla
         };
         cmdList->ResourceBarrier(static_cast<UINT>(std::size(afterMotionVectorsResolve)), afterMotionVectorsResolve);
 
-        if (!frame.HasUploadedGaussianBlurWeights || frame.UploadedGaussianBlurSettings != m_Settings.SSAOBlur) {
-            m_BlurPass.UploadWeights(*frame.GaussianBlurWeightsConstantBuffer, m_Settings.SSAOBlur);
-            frame.UploadedGaussianBlurSettings = m_Settings.SSAOBlur;
-            frame.HasUploadedGaussianBlurWeights = true;
-        }
-
         TransitionResource(cmdList, m_AmbientOcclusionTexture.GetResource(),
                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
         m_SSAOPass.Dispatch(*frame.CommandList, m_GBufferTextures[GBufferTarget::Normal].GetSrvIndex(),
@@ -525,18 +515,21 @@ void Renderer::Render(const Scene& scene, AssetManager& assetManager, UI::Overla
         TransitionResource(cmdList, m_AmbientOcclusionTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
+        const D3D12_GPU_VIRTUAL_ADDRESS blurWeights =
+            UploadConstants(*frame.TransientLinearAllocator, m_Settings.SSAO.Blur.GetWeights());
+
         TransitionResource(cmdList, m_BlurredAmbientOcclusionTexture.GetResource(),
                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
         m_BlurPass.Dispatch(*frame.CommandList, m_AmbientOcclusionTexture.GetSrvIndex(),
-                                    m_BlurredAmbientOcclusionTexture, true, *frame.SceneInfoConstantBuffer,
-                                    *frame.GaussianBlurWeightsConstantBuffer, m_Settings.SSAOBlur);
+                            m_BlurredAmbientOcclusionTexture, true, *frame.SceneInfoConstantBuffer, blurWeights,
+                            m_Settings.SSAO.Blur.GetRadius());
         TransitionResource(cmdList, m_BlurredAmbientOcclusionTexture.GetResource(),
                            D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         TransitionResource(cmdList, m_AmbientOcclusionTexture.GetResource(),
                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
         m_BlurPass.Dispatch(*frame.CommandList, m_BlurredAmbientOcclusionTexture.GetSrvIndex(),
-                                    m_AmbientOcclusionTexture, false, *frame.SceneInfoConstantBuffer,
-                                    *frame.GaussianBlurWeightsConstantBuffer, m_Settings.SSAOBlur);
+                            m_AmbientOcclusionTexture, false, *frame.SceneInfoConstantBuffer, blurWeights,
+                            m_Settings.SSAO.Blur.GetRadius());
         TransitionResource(cmdList, m_AmbientOcclusionTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
@@ -610,16 +603,13 @@ void Renderer::Render(const Scene& scene, AssetManager& assetManager, UI::Overla
         TransitionResource(cmdList, m_BloomTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
                            D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
-        if (!frame.HasUploadedBloomWeights || frame.UploadedBloomWeightsRevision != m_Settings.Bloom.WeightsRevision) {
-            m_BloomPass.UploadWeights(*frame.BloomWeightsConstantBuffer, m_Settings.Bloom);
-            frame.UploadedBloomWeightsRevision = m_Settings.Bloom.WeightsRevision;
-            frame.HasUploadedBloomWeights = true;
-        }
+        const D3D12_GPU_VIRTUAL_ADDRESS blurWeights =
+            UploadConstants(*frame.TransientLinearAllocator, m_Settings.Bloom.Blur.GetWeights());
 
         // Bloom horizontal pass, writing to the bloom texture
         m_BloomPass.Dispatch(*frame.CommandList, m_HdrTexture.GetSrvIndex(), m_BloomTexture.GetUavIndex(), true,
                              *frame.SceneInfoConstantBuffer, m_SwapChain.GetWidth(), m_SwapChain.GetHeight(),
-                             *frame.BloomWeightsConstantBuffer, m_Settings.Bloom);
+                             blurWeights, m_Settings.Bloom);
 
         TransitionResource(cmdList, m_BloomTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
@@ -629,7 +619,7 @@ void Renderer::Render(const Scene& scene, AssetManager& assetManager, UI::Overla
         // Bloom vertical pass, writing directly to the HDR texture
         m_BloomPass.Dispatch(*frame.CommandList, m_BloomTexture.GetSrvIndex(), m_HdrTexture.GetUavIndex(), false,
                              *frame.SceneInfoConstantBuffer, m_SwapChain.GetWidth(), m_SwapChain.GetHeight(),
-                             *frame.BloomWeightsConstantBuffer, m_Settings.Bloom);
+                             blurWeights, m_Settings.Bloom);
 
         TransitionResource(cmdList, m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);

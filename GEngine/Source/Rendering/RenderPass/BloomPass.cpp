@@ -7,8 +7,6 @@
 #include "Graphics/D3D12/Shader.hpp"
 #include "Interop/Bloom.h"
 
-#include <algorithm>
-
 namespace GEngine::RenderPass {
 
 BloomPass::BloomPass(Device& device)
@@ -39,24 +37,9 @@ PipelineState BloomPass::CreatePipelineState(Device& device, const RootSignature
     return PipelineState(device, psoDesc);
 }
 
-void BloomPass::UploadWeights(Buffer& weightsBuffer, const BloomSettings& settings) const {
-    BloomWeights weights{};
-    for (uint32_t i = 0; i < kMaxBloomOffset; i += 4) {
-        DirectX::XMFLOAT4& packedWeights = weights.Weights[i / 4];
-        packedWeights.x = settings.Weights[i];
-        packedWeights.y = settings.Weights[i + 1];
-        packedWeights.z = settings.Weights[i + 2];
-        packedWeights.w = settings.Weights[i + 3];
-    }
-
-    auto* weightsData = static_cast<BloomWeights*>(weightsBuffer.Map());
-    *weightsData = weights;
-    weightsBuffer.Unmap();
-}
-
 void BloomPass::Dispatch(CommandList& commandList, uint32_t inputSrvIndex, uint32_t outputUavIndex, bool horizontal,
-                         const Buffer& sceneInfoBuffer, uint32_t width, uint32_t height, const Buffer& weightsBuffer,
-                         const BloomSettings& settings) {
+                         const Buffer& sceneInfoBuffer, uint32_t width, uint32_t height,
+                         D3D12_GPU_VIRTUAL_ADDRESS blurWeights, const BloomSettings& settings) {
     auto* cmdList = commandList.GetHandle();
     cmdList->SetComputeRootSignature(m_RootSignature.Get());
     cmdList->SetPipelineState(m_PipelineState.Get());
@@ -65,14 +48,14 @@ void BloomPass::Dispatch(CommandList& commandList, uint32_t inputSrvIndex, uint3
         .InputIndex = inputSrvIndex,
         .OutputIndex = outputUavIndex,
         .Horizontal = horizontal ? 1u : 0u,
-        .WeightCount = std::min(settings.WeightCount, kMaxBloomOffset - 1),
+        .Radius = settings.Blur.GetRadius(),
         .Threshold = settings.Threshold,
         .Intensity = settings.Intensity,
     };
 
     cmdList->SetComputeRoot32BitConstants(0, RootConstantCount<BloomConstants>, &constants, 0);
     cmdList->SetComputeRootConstantBufferView(1, sceneInfoBuffer.GetGPUVirtualAddress());
-    cmdList->SetComputeRootConstantBufferView(2, weightsBuffer.GetGPUVirtualAddress());
+    cmdList->SetComputeRootConstantBufferView(2, blurWeights);
 
     const UINT groupCountX = DivideRoundUp(width, 8u);
     const UINT groupCountY = DivideRoundUp(height, 8u);

@@ -13,6 +13,7 @@ compile_shader("gbuffer.hlsl" "PSMain" "ps_6_6" "gbuffer_ps.cso")
 compile_shader("shadow_pass.hlsl" "VSMain" "vs_6_6" "shadow_pass_vs.cso")
 compile_shader("shadow_pass.hlsl" "PSMain" "ps_6_6" "shadow_pass_ps.cso")
 compile_shader("bloom.hlsl" "BloomCS" "cs_6_6" "bloom_cs.cso")
+compile_shader("blur.hlsl" "BlurCS" "cs_6_6" "blur_cs.cso")
 compile_shader("tonemap.hlsl" "ToneMapCS" "cs_6_6" "tonemap_cs.cso")
 compile_shader("fxaa.hlsl" "FxaaCS" "cs_6_6" "fxaa_cs.cso")
 compile_shader("motion_vectors_resolve.hlsl" "MotionVectorsResolveCS" "cs_6_6" "motion_vectors_resolve_cs.cso")
@@ -20,7 +21,6 @@ compile_shader("skybox.hlsl" "VSMain" "vs_6_6" "skybox_vs.cso")
 compile_shader("skybox.hlsl" "PSMain" "ps_6_6" "skybox_ps.cso")
 compile_shader("ssao.hlsl" "SSAOCS" "cs_6_6" "ssao_cs.cso")
 compile_shader("taa_resolve.hlsl" "TAAResolveCS" "cs_6_6" "taa_resolve_cs.cso")
-compile_shader("blur.hlsl" "BlurCS" "cs_6_6" "blur_cs.cso")
 compile_shader("equirectangular_to_cubemap.hlsl" "VSMain" "vs_6_6" "equirectangular_to_cubemap_vs.cso")
 compile_shader("equirectangular_to_cubemap.hlsl" "PSMain" "ps_6_6" "equirectangular_to_cubemap_ps.cso")
 
@@ -35,6 +35,7 @@ set(GENGINE_SHADERS
     "${SHADER_GEN_DIR}/shadow_pass_vs.cso"
     "${SHADER_GEN_DIR}/shadow_pass_ps.cso"
     "${SHADER_GEN_DIR}/bloom_cs.cso"
+    "${SHADER_GEN_DIR}/blur_cs.cso"
     "${SHADER_GEN_DIR}/tonemap_cs.cso"
     "${SHADER_GEN_DIR}/fxaa_cs.cso"
     "${SHADER_GEN_DIR}/motion_vectors_resolve_cs.cso"
@@ -42,7 +43,6 @@ set(GENGINE_SHADERS
     "${SHADER_GEN_DIR}/skybox_ps.cso"
     "${SHADER_GEN_DIR}/ssao_cs.cso"
     "${SHADER_GEN_DIR}/taa_resolve_cs.cso"
-    "${SHADER_GEN_DIR}/blur_cs.cso"
     "${SHADER_GEN_DIR}/equirectangular_to_cubemap_vs.cso"
     "${SHADER_GEN_DIR}/equirectangular_to_cubemap_ps.cso"
 )
@@ -54,13 +54,14 @@ add_dependencies(GEngine GEngineShaders)
 
 target_sources(${PROJECT_NAME} PRIVATE
     "Assets/Shaders/Interop/Bloom.h"
+    "Assets/Shaders/Interop/Blur.h"
+    "Assets/Shaders/Interop/BlurKernel.h"
     "Assets/Shaders/Interop/Common.h"
     "Assets/Shaders/Interop/CubeMapBake.h"
     "Assets/Shaders/Interop/Interop.h"
     "Assets/Shaders/Interop/DeferredLighting.h"
     "Assets/Shaders/Interop/ForwardLighting.h"
     "Assets/Shaders/Interop/Fxaa.h"
-    "Assets/Shaders/Interop/Blur.h"
     "Assets/Shaders/Interop/GBuffer.h"
     "Assets/Shaders/Interop/Light.h"
     "Assets/Shaders/Interop/ShadowPass.h"
@@ -121,6 +122,8 @@ target_sources(${PROJECT_NAME} PRIVATE
 
     "Source/Rendering/RenderPass/BloomPass.cpp"
     "Source/Rendering/RenderPass/BloomPass.hpp"
+    "Source/Rendering/RenderPass/BlurPass.cpp"
+    "Source/Rendering/RenderPass/BlurPass.hpp"
     "Source/Rendering/RenderPass/CubeMapBakePass.cpp"
     "Source/Rendering/RenderPass/CubeMapBakePass.hpp"
     "Source/Rendering/RenderPass/DeferredLightingPass.cpp"
@@ -129,8 +132,6 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Source/Rendering/RenderPass/ForwardLightingPass.hpp"
     "Source/Rendering/RenderPass/FxaaPass.cpp"
     "Source/Rendering/RenderPass/FxaaPass.hpp"
-    "Source/Rendering/RenderPass/BlurPass.cpp"
-    "Source/Rendering/RenderPass/BlurPass.hpp"
     "Source/Rendering/RenderPass/GBufferPass.cpp"
     "Source/Rendering/RenderPass/GBufferPass.hpp"
     "Source/Rendering/RenderPass/MotionVectorsResolvePass.cpp"
@@ -146,6 +147,8 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Source/Rendering/RenderPass/ToneMapPass.cpp"
     "Source/Rendering/RenderPass/ToneMapPass.hpp"
     
+    "Source/Rendering/BlurKernel.cpp"
+    "Source/Rendering/BlurKernel.hpp"
     "Source/Rendering/CascadedShadowMaps.cpp"
     "Source/Rendering/CascadedShadowMaps.hpp"
     "Source/Rendering/Components.hpp"

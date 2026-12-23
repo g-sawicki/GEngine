@@ -1,9 +1,10 @@
 #include "Interop/Common.h"
 #include "Interop/Blur.h"
+#include "Interop/BlurKernel.h"
 
 ConstantBuffer<BlurConstants> constantsCB : register(b0);
 ConstantBuffer<SceneInfo> sceneInfoCB : register(b1);
-ConstantBuffer<GaussianWeights> gaussianWeightsCB : register(b2);
+ConstantBuffer<BlurWeights> blurWeightsCB : register(b2);
 
 [shader("compute")]
 [numthreads(8, 8, 1)]
@@ -22,10 +23,10 @@ void BlurCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     const int2 maximum = int2(width, height) - 1;
 
     float blurred = 0.0f;
-    for (int offset = -int(constantsCB.WeightCount); offset <= int(constantsCB.WeightCount); ++offset) {
+    for (int offset = -int(constantsCB.Radius); offset <= int(constantsCB.Radius); ++offset) {
         const int2 samplePixel = clamp(int2(pixelCoords) + axis * offset, int2(0, 0), maximum);
         const uint weightIndex = abs(offset);
-        const float weight = gaussianWeightsCB.Weights[weightIndex / 4][weightIndex % 4];
+        const float weight = blurWeightsCB.Weights[weightIndex / 4][weightIndex % 4];
         blurred += inputTexture[uint2(samplePixel)] * weight;
     }
 

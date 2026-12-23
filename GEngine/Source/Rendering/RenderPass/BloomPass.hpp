@@ -7,17 +7,14 @@
 #include "Graphics/D3D12/PipelineState.hpp"
 #include "Graphics/D3D12/RootSignature.hpp"
 #include "Interop/Bloom.h"
-
-#include <array>
+#include "Rendering/BlurKernel.hpp"
 
 namespace GEngine::RenderPass {
 
 struct BloomSettings {
     float Threshold{1.0f};
     float Intensity{1.0f};
-    uint32_t WeightCount{4};
-    std::array<float, kMaxBloomOffset> Weights{0.227027f, 0.1945946f, 0.1216216f, 0.054054f, 0.016216f};
-    uint64_t WeightsRevision{}; // Increment after changing Weights so each frame's GPU buffer is refreshed.
+    BlurKernel Blur{{.Radius = 4, .Sigma = 1.75f}};
 };
 
 class BloomPass {
@@ -26,10 +23,8 @@ class BloomPass {
 
     GE_NO_COPY_NO_MOVE(BloomPass)
 
-    void UploadWeights(Buffer& weightsBuffer, const BloomSettings& settings) const;
-
     void Dispatch(CommandList& commandList, uint32_t inputSrvIndex, uint32_t outputUavIndex, bool horizontal,
-                  const Buffer& sceneInfoBuffer, uint32_t width, uint32_t height, const Buffer& weightsBuffer,
+                  const Buffer& sceneInfoBuffer, uint32_t width, uint32_t height, D3D12_GPU_VIRTUAL_ADDRESS blurWeights,
                   const BloomSettings& settings);
 
   private:

@@ -22,11 +22,11 @@
 #include "Rendering/Culling.hpp"
 #include "Rendering/GpuResourceCache.hpp"
 #include "Rendering/RenderPass/BloomPass.hpp"
+#include "Rendering/RenderPass/BlurPass.hpp"
 #include "Rendering/RenderPass/DeferredLightingPass.hpp"
 #include "Rendering/RenderPass/ForwardLightingPass.hpp"
 #include "Rendering/RenderPass/FxaaPass.hpp"
 #include "Rendering/RenderPass/GBufferPass.hpp"
-#include "Rendering/RenderPass/BlurPass.hpp"
 #include "Rendering/RenderPass/MotionVectorsResolvePass.hpp"
 #include "Rendering/RenderPass/SSAOPass.hpp"
 #include "Rendering/RenderPass/ShadowPass.hpp"
@@ -70,7 +70,6 @@ struct AntiAliasingSettings {
 struct RendererSettings {
     RenderMode Mode{RenderMode::Deferred};
     RenderPass::SSAOSettings SSAO{};
-    RenderPass::GaussianBlurSettings SSAOBlur{};
     RenderPass::BloomSettings Bloom{};
     RenderPass::ToneMapSettings ToneMapping{};
     AntiAliasingSettings AntiAliasing{};
@@ -114,12 +113,6 @@ class Renderer {
         Microsoft::WRL::ComPtr<ID3D12CommandAllocator> CommandAllocator;
         std::unique_ptr<CommandList> CommandList;
         std::unique_ptr<Buffer> SceneInfoConstantBuffer;
-        std::unique_ptr<Buffer> GaussianBlurWeightsConstantBuffer;
-        RenderPass::GaussianBlurSettings UploadedGaussianBlurSettings{};
-        bool HasUploadedGaussianBlurWeights{};
-        std::unique_ptr<Buffer> BloomWeightsConstantBuffer;
-        uint64_t UploadedBloomWeightsRevision{};
-        bool HasUploadedBloomWeights{};
         std::unique_ptr<Buffer> CascadedShadowMapsDataConstantBuffer;
         std::unique_ptr<Buffer> LightDataStructuredBuffer;
         std::unique_ptr<LinearAllocator> TransientLinearAllocator;

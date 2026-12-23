@@ -9,17 +9,7 @@
 #include "Graphics/D3D12/Texture.hpp"
 #include "Interop/Blur.h"
 
-#include <array>
-
 namespace GEngine::RenderPass {
-
-struct GaussianBlurSettings {
-    // Radius in texels; weights are indexed from the center and reused symmetrically.
-    uint32_t WeightCount{4};
-    std::array<float, kMaxOffset> Weights{0.204164f, 0.180174f, 0.123832f, 0.066282f, 0.027631f};
-
-    bool operator==(const GaussianBlurSettings&) const = default;
-};
 
 class BlurPass {
   public:
@@ -27,10 +17,8 @@ class BlurPass {
 
     GE_NO_COPY_NO_MOVE(BlurPass)
 
-    void UploadWeights(Buffer& weightsBuffer, const GaussianBlurSettings& settings) const;
-
     void Dispatch(CommandList& commandList, uint32_t inputSrvIndex, const Texture& outputTexture, bool horizontal,
-                  const Buffer& sceneInfoBuffer, const Buffer& weightsBuffer, const GaussianBlurSettings& settings);
+                  const Buffer& sceneInfoBuffer, D3D12_GPU_VIRTUAL_ADDRESS blurWeights, uint32_t radius);
 
   private:
     static RootSignature CreateRootSignature(Device& device);

@@ -7,6 +7,7 @@
 #include "Graphics/D3D12/PipelineState.hpp"
 #include "Graphics/D3D12/RootSignature.hpp"
 #include "Graphics/D3D12/Texture.hpp"
+#include "Rendering/BlurKernel.hpp"
 
 namespace GEngine {
 class UploadEngine;
@@ -16,6 +17,7 @@ namespace GEngine::RenderPass {
 
 struct SSAOSettings {
     float SampleRadius{0.1f};
+    BlurKernel Blur{{.Radius = 4, .Sigma = 2.0f}};
 };
 
 class SSAOPass {
