@@ -59,6 +59,8 @@ namespace GEngine {
     auto it = m_Models.find(handle.Id);
     if (it == m_Models.end())
         return nullptr;
+    if (it->second.wait_for(std::chrono::seconds{0}) != std::future_status::ready)
+        return nullptr;
     const std::optional<Model>& model = it->second.get();
     return model.has_value() ? &model.value() : nullptr;
 }
