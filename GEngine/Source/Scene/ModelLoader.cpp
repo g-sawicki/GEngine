@@ -40,6 +40,7 @@ void ModelLoader::ProcessNode(aiNode* node, const aiMatrix4x4& parentTransform) 
 }
 
 void ModelLoader::ProcessMesh(aiMesh* mesh, const aiMatrix4x4& transform) {
+    const aiMatrix3x3 tangentTransform(transform);
     // Normals must be transformed by the inverse-transpose of the upper 3x3 so non-uniform scales stay correct.
     aiMatrix3x3 normalTransform(transform);
     normalTransform.Inverse().Transpose();
@@ -65,6 +66,8 @@ void ModelLoader::ProcessMesh(aiMesh* mesh, const aiMatrix4x4& transform) {
 
         if (mesh->mTangents) {
             aiVector3D tangent = mesh->mTangents[i];
+            tangent *= tangentTransform;
+            tangent.Normalize();
             vertex.Tangent = {tangent.x, tangent.y, tangent.z};
         }
 
