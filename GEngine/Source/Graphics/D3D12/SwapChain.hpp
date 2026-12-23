@@ -23,10 +23,8 @@ class SwapChain {
     [[nodiscard]] const Texture& GetCurrentBackBuffer() const noexcept {
         return m_BackBuffers[GetCurrentBackBufferIndex()];
     }
-    [[nodiscard]] const Texture& GetBackBuffer(UINT index) const noexcept { return m_BackBuffers[index]; }
     [[nodiscard]] uint32_t GetWidth() const noexcept { return m_Width; }
     [[nodiscard]] uint32_t GetHeight() const noexcept { return m_Height; }
-    [[nodiscard]] bool IsTearingSupported() const noexcept { return m_TearingSupported; }
 
     void SetVSync(bool enabled) noexcept { m_VSync = enabled; }
     [[nodiscard]] bool IsVSyncEnabled() const noexcept { return m_VSync; }

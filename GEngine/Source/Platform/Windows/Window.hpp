@@ -14,12 +14,10 @@ class Window {
     [[nodiscard]] HWND GetHandle() const noexcept { return m_hWnd; }
     [[nodiscard]] uint32_t GetClientWidth() const noexcept { return m_ClientWidth; }
     [[nodiscard]] uint32_t GetClientHeight() const noexcept { return m_ClientHeight; }
-    [[nodiscard]] bool IsRunning() const noexcept { return m_Running; }
     void Quit() noexcept { m_Running = false; }
 
     void SetFullscreen(bool fullscreen);
     void ToggleFullscreen() { SetFullscreen(!m_Fullscreen); }
-    [[nodiscard]] bool IsFullscreen() const noexcept { return m_Fullscreen; }
 
     /// Runs the message loop. Calls onIdle each iteration (between WM_PAINT and next message).
     /// Returns the wParam from WM_QUIT.

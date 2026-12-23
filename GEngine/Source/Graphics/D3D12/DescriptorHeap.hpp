@@ -23,8 +23,6 @@ class DescriptorHeap {
     [[nodiscard]] D3D12_GPU_DESCRIPTOR_HANDLE GetGpuHandle(UINT index) const noexcept;
     [[nodiscard]] uint32_t GetIndex(D3D12_CPU_DESCRIPTOR_HANDLE handle) const noexcept;
 
-    void Release() noexcept { m_DescriptorHeap.Reset(); }
-
     [[nodiscard]] ID3D12DescriptorHeap* Get() const noexcept { return m_DescriptorHeap.Get(); }
 
   private:
