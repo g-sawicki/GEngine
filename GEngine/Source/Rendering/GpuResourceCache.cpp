@@ -6,6 +6,8 @@
 #include "Graphics/D3D12/Texture.hpp"
 #include "Rendering/UploadEngine.hpp"
 
+#include <optional>
+
 namespace GEngine {
 
 namespace {
@@ -14,6 +16,18 @@ namespace {
     if (isSRGB && format == DXGI_FORMAT_R8G8B8A8_UNORM)
         return DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
     return format;
+}
+
+[[nodiscard]] std::optional<Image> DecodeImage(const TextureSource& source) {
+    try {
+        if (const auto* file = std::get_if<TexturePath>(&source))
+            return Image{file->Path};
+        if (const auto* embedded = std::get_if<TextureEmbedded>(&source))
+            return Image{embedded->Buffer.data(), embedded->Buffer.size()};
+    } catch (const std::exception& e) {
+        GE_CORE_WARN("{}", e.what());
+    }
+    return std::nullopt;
 }
 
 } // namespace
@@ -50,28 +64,16 @@ std::shared_ptr<Texture> GpuResourceCache::CreateTexture(const Image& image, con
 std::shared_ptr<Texture> GpuResourceCache::CreateTextureFromSource(const TextureSource& source) {
     bool isSRGB{};
     std::string dedupKey;
-
-    std::unique_ptr<Image> image;
     if (const auto* file = std::get_if<TexturePath>(&source)) {
         isSRGB = file->IsSRGB;
         dedupKey = file->Path.string() + (isSRGB ? "#srgb" : "#linear");
         if (auto it = m_Textures.find(dedupKey); it != m_Textures.end())
             return it->second;
-
-        try {
-            image = std::make_unique<Image>(file->Path);
-        } catch (const std::exception&) {
-            GE_CORE_WARN("GpuResourceCache: failed to load texture {}", file->Path.string());
-        }
     } else if (const auto* embedded = std::get_if<TextureEmbedded>(&source)) {
         isSRGB = embedded->IsSRGB;
-        try {
-            image = std::make_unique<Image>(embedded->Buffer.data(), embedded->Buffer.size());
-        } catch (const std::exception&) {
-            GE_CORE_WARN("GpuResourceCache: failed to decode embedded texture");
-        }
     }
 
+    const std::optional<Image> image = DecodeImage(source);
     if (!image)
         return {};
 
