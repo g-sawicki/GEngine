@@ -9,6 +9,7 @@
 #include "Rendering/UploadEngine.hpp"
 
 #include <cstring>
+#include <expected>
 
 namespace GEngine {
 
@@ -71,22 +72,26 @@ void SkyboxRenderer::Update(const Skybox& skybox) {
     if (m_Path == skybox.Path)
         return;
 
-    Image panorama{skybox.Path};
+    m_Path = skybox.Path;
+
+    const std::expected<Image, std::string> panorama = Image::Load(skybox.Path);
+    if (!panorama) {
+        GE_CORE_WARN("{}", panorama.error());
+        return;
+    }
 
     m_UploadEngine.Begin();
 
-    TextureDesc panoramaDesc{.Width = panorama.GetWidth(),
-                             .Height = panorama.GetHeight(),
-                             .Format = panorama.GetFormat(),
+    TextureDesc panoramaDesc{.Width = panorama->GetWidth(),
+                             .Height = panorama->GetHeight(),
+                             .Format = panorama->GetFormat(),
                              .Usage = TextureUsage::ShaderResource};
     m_PanoramaTexture = std::make_unique<Texture>();
     m_PanoramaTexture->Create(m_Device, panoramaDesc);
-    const SubresourceData data{panorama.GetData().data()};
+    const SubresourceData data{panorama->GetData().data()};
     m_UploadEngine.UploadTexture(*m_PanoramaTexture, {&data, 1});
 
-    m_Path = skybox.Path;
-
-    const uint32_t cubeMapSize = panorama.GetHeight();
+    const uint32_t cubeMapSize = panorama->GetHeight();
     const TextureDesc cubeMapDesc{
         .Width = cubeMapSize,
         .Height = cubeMapSize,

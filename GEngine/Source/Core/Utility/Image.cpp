@@ -5,34 +5,36 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 
-#include <stdexcept>
-
 namespace GEngine {
 
-Image::Image(const std::filesystem::path& path) {
+std::expected<Image, std::string> Image::Load(const std::filesystem::path& path) {
     const bool isHdr = stbi_is_hdr(path.string().c_str()) != 0;
 
     int width, height, channels;
     void* data = isHdr ? static_cast<void*>(stbi_loadf(path.string().c_str(), &width, &height, &channels, 4))
                        : static_cast<void*>(stbi_load(path.string().c_str(), &width, &height, &channels, 4));
     if (!data)
-        throw std::runtime_error(std::format("Failed to load image: {} ({})", path.string(), stbi_failure_reason()));
+        return std::unexpected(std::format("Failed to load image: {} ({})", path.string(), stbi_failure_reason()));
 
-    AdoptDecoded(data, static_cast<uint32_t>(width), static_cast<uint32_t>(height), isHdr);
+    Image image;
+    image.AdoptDecoded(data, static_cast<uint32_t>(width), static_cast<uint32_t>(height), isHdr);
+    return image;
 }
 
-Image::Image(const void* data, size_t size) {
-    const auto* bytes = static_cast<const uint8_t*>(data);
-    const bool isHdr = stbi_is_hdr_from_memory(bytes, static_cast<int>(size)) != 0;
+std::expected<Image, std::string> Image::Decode(const std::span<const uint8_t> bytes) {
+    const int size = static_cast<int>(bytes.size());
+    const bool isHdr = stbi_is_hdr_from_memory(bytes.data(), size) != 0;
 
     int width, height, channels;
-    void* decoded =
-        isHdr ? static_cast<void*>(stbi_loadf_from_memory(bytes, static_cast<int>(size), &width, &height, &channels, 4))
-              : static_cast<void*>(stbi_load_from_memory(bytes, static_cast<int>(size), &width, &height, &channels, 4));
+    void* decoded = isHdr
+                        ? static_cast<void*>(stbi_loadf_from_memory(bytes.data(), size, &width, &height, &channels, 4))
+                        : static_cast<void*>(stbi_load_from_memory(bytes.data(), size, &width, &height, &channels, 4));
     if (!decoded)
-        throw std::runtime_error(std::format("Failed to decode in-memory image ({})", stbi_failure_reason()));
+        return std::unexpected(std::format("Failed to decode in-memory image ({})", stbi_failure_reason()));
 
-    AdoptDecoded(decoded, static_cast<uint32_t>(width), static_cast<uint32_t>(height), isHdr);
+    Image image;
+    image.AdoptDecoded(decoded, static_cast<uint32_t>(width), static_cast<uint32_t>(height), isHdr);
+    return image;
 }
 
 void Image::AdoptDecoded(void* decoded, uint32_t width, uint32_t height, bool isHdr) {

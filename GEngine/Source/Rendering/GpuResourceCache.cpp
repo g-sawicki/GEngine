@@ -6,7 +6,7 @@
 #include "Graphics/D3D12/Texture.hpp"
 #include "Rendering/UploadEngine.hpp"
 
-#include <optional>
+#include <expected>
 
 namespace GEngine {
 
@@ -18,16 +18,10 @@ namespace {
     return format;
 }
 
-[[nodiscard]] std::optional<Image> DecodeImage(const TextureSource& source) {
-    try {
-        if (const auto* path = std::get_if<std::filesystem::path>(&source.Data))
-            return Image{*path};
-        const auto& bytes = std::get<std::vector<uint8_t>>(source.Data);
-        return Image{bytes.data(), bytes.size()};
-    } catch (const std::exception& e) {
-        GE_CORE_WARN("{}", e.what());
-    }
-    return std::nullopt;
+[[nodiscard]] std::expected<Image, std::string> DecodeImage(const TextureSource& source) {
+    if (const auto* path = std::get_if<std::filesystem::path>(&source.Data))
+        return Image::Load(*path);
+    return Image::Decode(std::get<std::vector<uint8_t>>(source.Data));
 }
 
 } // namespace
@@ -69,9 +63,11 @@ std::shared_ptr<Texture> GpuResourceCache::CreateTextureFromSource(const Texture
             return it->second;
     }
 
-    const std::optional<Image> image = DecodeImage(source);
-    if (!image)
+    const std::expected<Image, std::string> image = DecodeImage(source);
+    if (!image) {
+        GE_CORE_WARN("{}", image.error());
         return {};
+    }
 
     std::shared_ptr<Texture> texture = CreateTexture(*image, source.IsSRGB);
     if (!dedupKey.empty())
