@@ -82,8 +82,6 @@ class Renderer {
 
     GE_NO_COPY_NO_MOVE(Renderer)
 
-    void Destroy();
-
     void Render(const Scene& scene, AssetManager& assetManager, UI::Overlay* overlay);
     void OnResize(uint32_t width, uint32_t height);
     void Flush();

@@ -134,13 +134,11 @@ bool Application::WantsUiKeyboardCapture() const noexcept {
 }
 
 void Application::OnDestroy() {
+    m_Renderer->Flush();
     if (m_UiOverlay) {
-        m_Renderer->Flush();
         m_UiOverlay->Shutdown();
         m_UiOverlay.reset();
     }
-    if (m_Renderer)
-        m_Renderer->Destroy();
 }
 
 void Application::HandleResize(uint32_t width, uint32_t height) {

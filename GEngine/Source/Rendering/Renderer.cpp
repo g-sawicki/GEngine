@@ -211,32 +211,6 @@ void Renderer::CreateRenderTargets(uint32_t width, uint32_t height) {
     m_GBufferTextures = CreateGBufferTextures(m_Device, width, height);
 }
 
-void Renderer::Destroy() {
-    Flush();
-
-    for (auto& frame : m_FrameResources) {
-        frame.CommandList.reset();
-        frame.CommandAllocator.Reset();
-        frame.SceneInfoConstantBuffer.reset();
-        frame.GaussianBlurWeightsConstantBuffer.reset();
-        frame.BloomWeightsConstantBuffer.reset();
-        frame.CascadedShadowMapsDataConstantBuffer.reset();
-        frame.LightDataStructuredBuffer.reset();
-        frame.TransientLinearAllocator.reset();
-    }
-
-    m_PresentTarget.Reset();
-    m_HdrTexture.Reset();
-    for (Texture& history : m_TAAHistoryTextures)
-        history.Reset();
-    m_BloomTexture.Reset();
-    m_LdrTexture.Reset();
-    m_AmbientOcclusionTexture.Reset();
-    m_BlurredAmbientOcclusionTexture.Reset();
-    m_ShadowMapTexture.Reset();
-    m_DepthTexture.Reset();
-}
-
 void Renderer::Flush() {
     m_Fence.Flush(m_CommandQueue.GetHandle());
 }
