@@ -154,6 +154,8 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Source/Rendering/Components.hpp"
     "Source/Rendering/Culling.cpp"
     "Source/Rendering/Culling.hpp"
+    "Source/Rendering/DrawMesh.cpp"
+    "Source/Rendering/DrawMesh.hpp"
     "Source/Rendering/Frustum.hpp"
     "Source/Rendering/GpuResourceCache.cpp"
     "Source/Rendering/GpuResourceCache.hpp"

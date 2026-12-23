@@ -5,6 +5,7 @@
 #include "Graphics/D3D12/D3D12Common.hpp"
 #include "Graphics/D3D12/Shader.hpp"
 #include "Interop/Skybox.h"
+#include "Rendering/DrawMesh.hpp"
 
 namespace GEngine::RenderPass {
 
@@ -101,14 +102,7 @@ void SkyboxPass::OnRender(CommandList& commandList, const MeshGPU& cubeMesh, con
     cmdList->SetGraphicsRoot32BitConstants(0, RootConstantCount<SkyboxConstants>, &constants, 0);
     cmdList->SetGraphicsRootConstantBufferView(1, sceneInfoCB.GetGPUVirtualAddress());
 
-    auto vbv{cubeMesh.VertexBuffer.GetVBV(cubeMesh.VertexStride)};
-    cmdList->IASetVertexBuffers(0, 1, &vbv);
-
-    auto ibv{cubeMesh.IndexBuffer.GetIBV()};
-    cmdList->IASetIndexBuffer(&ibv);
-
-    cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    cmdList->DrawIndexedInstanced(cubeMesh.IndexCount, 1, 0, 0, 0);
+    DrawMesh(commandList, cubeMesh);
 }
 
 } // namespace GEngine::RenderPass

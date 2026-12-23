@@ -4,6 +4,7 @@
 
 #include "Graphics/D3D12/D3D12Common.hpp"
 #include "Graphics/D3D12/Shader.hpp"
+#include "Rendering/DrawMesh.hpp"
 
 namespace GEngine::RenderPass {
 
@@ -132,7 +133,6 @@ void CubeMapBakePass::RenderCubeFaces(CommandList& commandList, PipelineState& p
     cmdList->SetPipelineState(pipelineState.Get());
     cmdList->SetGraphicsRootConstantBufferView(1, cubeFaceCameraBuffer.GetGPUVirtualAddress());
 
-    cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     for (uint16_t i{}; i < 6; ++i) {
         const D3D12_CPU_DESCRIPTOR_HANDLE colorRtv = targetTexture.GetRtvHandle(i);
         cmdList->OMSetRenderTargets(1, &colorRtv, FALSE, nullptr);
@@ -140,13 +140,7 @@ void CubeMapBakePass::RenderCubeFaces(CommandList& commandList, PipelineState& p
         CubeMapBakeConstants constants{.InputIndex = inputSrvIndex, .CameraIndex = i};
         cmdList->SetGraphicsRoot32BitConstants(0, RootConstantCount<CubeMapBakeConstants>, &constants, 0);
 
-        auto vbv{cubeMesh.VertexBuffer.GetVBV(cubeMesh.VertexStride)};
-        cmdList->IASetVertexBuffers(0, 1, &vbv);
-
-        auto ibv{cubeMesh.IndexBuffer.GetIBV()};
-        cmdList->IASetIndexBuffer(&ibv);
-
-        cmdList->DrawIndexedInstanced(cubeMesh.IndexCount, 1, 0, 0, 0);
+        DrawMesh(commandList, cubeMesh);
     }
 }
 

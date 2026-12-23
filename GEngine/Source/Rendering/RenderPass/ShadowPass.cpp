@@ -5,6 +5,7 @@
 #include "Graphics/D3D12/D3D12Common.hpp"
 #include "Graphics/D3D12/Shader.hpp"
 #include "Interop/ShadowPass.h"
+#include "Rendering/DrawMesh.hpp"
 
 namespace GEngine::RenderPass {
 
@@ -86,14 +87,7 @@ void ShadowPass::OnRender(CommandList& commandList, Texture& shadowMapTexture, c
             };
             cmdList->SetGraphicsRoot32BitConstants(0, RootConstantCount<ShadowPassConstants>, &constants, 0);
 
-            auto vbv{batch.Mesh->VertexBuffer.GetVBV(batch.Mesh->VertexStride)};
-            cmdList->IASetVertexBuffers(0, 1, &vbv);
-
-            auto ibv{batch.Mesh->IndexBuffer.GetIBV()};
-            cmdList->IASetIndexBuffer(&ibv);
-
-            cmdList->IASetPrimitiveTopology(batch.Mesh->PrimitiveTopology);
-            cmdList->DrawIndexedInstanced(batch.Mesh->IndexCount, batch.InstanceCount, 0, 0, 0);
+            DrawMesh(commandList, *batch.Mesh, batch.InstanceCount);
         }
     }
 }
