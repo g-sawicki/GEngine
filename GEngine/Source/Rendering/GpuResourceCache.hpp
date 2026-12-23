@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -15,7 +16,6 @@ namespace GEngine {
 class Device;
 class Texture;
 class UploadEngine;
-class Image;
 
 class GpuResourceCache {
   public:
@@ -24,14 +24,13 @@ class GpuResourceCache {
     GE_NO_COPY_NO_MOVE(GpuResourceCache)
 
     [[nodiscard]] MeshGPU StageMesh(const Mesh& mesh);
-    void StageModel(const Model& model, uint32_t cpuModelId);
+    void StageModel(const LoadedModel& loadedModel, uint32_t cpuModelId);
 
     [[nodiscard]] const GpuModel* FindModel(uint32_t cpuModelId) const noexcept;
-    [[nodiscard]] bool HasModel(uint32_t cpuModelId) const noexcept;
 
   private:
     void EnsureDefaultTextures();
-    std::shared_ptr<Texture> CreateTextureFromSource(const TextureSource& source);
+    std::shared_ptr<Texture> GetOrCreateTexture(const TextureSource& source, const std::optional<Image>& image);
     std::shared_ptr<Texture> CreateTexture(const Image& image, bool isSRGB);
 
     Device& m_Device;

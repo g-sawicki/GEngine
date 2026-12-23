@@ -257,7 +257,7 @@ void Renderer::OnResize(uint32_t width, uint32_t height) {
     CreateRenderTargets(width, height);
 }
 
-void Renderer::UpdateGpuScene(const Scene& scene, const AssetManager& assetManager) {
+void Renderer::UpdateGpuScene(const Scene& scene, AssetManager& assetManager) {
     bool uploadBatchOpen = false;
     auto openBatch = [&]() {
         if (!uploadBatchOpen) {
@@ -269,10 +269,8 @@ void Renderer::UpdateGpuScene(const Scene& scene, const AssetManager& assetManag
     for (const auto& [entity, modelComponent] : scene.GetEntityRegistry().View<ModelComponent>()) {
         if (!modelComponent.Model.IsValid())
             continue;
-        if (m_GpuResources.HasModel(modelComponent.Model.Id))
-            continue;
 
-        const Model* model = assetManager.GetModel(modelComponent.Model);
+        const std::optional<LoadedModel> model = assetManager.TakeModel(modelComponent.Model);
         if (!model)
             continue;
 
@@ -431,7 +429,7 @@ uint32_t Renderer::UploadInstanceData(FrameResource& frame) {
     return static_cast<uint32_t>(allocation.Offset / sizeof(InstanceData));
 }
 
-void Renderer::Render(const Scene& scene, const AssetManager& assetManager, UI::Overlay* overlay) {
+void Renderer::Render(const Scene& scene, AssetManager& assetManager, UI::Overlay* overlay) {
     FrameResource& frame{m_FrameResources[m_SwapChain.GetCurrentBackBufferIndex()]};
 
     m_Fence.WaitForValue(frame.FenceValue);

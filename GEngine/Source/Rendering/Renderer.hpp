@@ -84,7 +84,7 @@ class Renderer {
 
     void Destroy();
 
-    void Render(const Scene& scene, const AssetManager& assetManager, UI::Overlay* overlay);
+    void Render(const Scene& scene, AssetManager& assetManager, UI::Overlay* overlay);
     void OnResize(uint32_t width, uint32_t height);
     void Flush();
 
@@ -143,7 +143,7 @@ class Renderer {
     FrameResources CreateFrameResources();
     void CreateRenderTargets(uint32_t width, uint32_t height);
 
-    void UpdateGpuScene(const Scene& scene, const AssetManager& assetManager);
+    void UpdateGpuScene(const Scene& scene, AssetManager& assetManager);
     [[nodiscard]] bool IsTAAActive() const noexcept;
     [[nodiscard]] DirectX::XMFLOAT2 ComputeJitterNDC() const;
     void UploadSceneData(const Scene& scene, const CascadedShadowMapsData& cascades, DirectX::XMFLOAT2 jitterNDC,

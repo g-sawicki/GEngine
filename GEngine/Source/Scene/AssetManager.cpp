@@ -2,10 +2,43 @@
 
 #include "AssetManager.hpp"
 
+#include "Core/Utility/Image.hpp"
 #include "Core/Utility/Timer.hpp"
 #include "ModelLoader.hpp"
 
 namespace GEngine {
+
+namespace {
+
+[[nodiscard]] std::expected<Image, std::string> DecodeImage(const TextureSource& source) {
+    if (const auto* path = std::get_if<std::filesystem::path>(&source.Data))
+        return Image::Load(*path);
+    return Image::Decode(std::get<std::vector<uint8_t>>(source.Data));
+}
+
+[[nodiscard]] std::optional<LoadedModel> DecodeTextures(Model model, const std::stop_token& stopToken) {
+    std::vector<std::optional<Image>> images;
+    images.reserve(model.Textures.size());
+    for (const TextureSource& source : model.Textures) {
+        if (stopToken.stop_requested())
+            return std::nullopt;
+
+        std::expected<Image, std::string> image = DecodeImage(source);
+        if (image) {
+            images.emplace_back(std::move(*image));
+        } else {
+            GE_CORE_WARN("{}", image.error());
+            images.emplace_back(std::nullopt);
+        }
+    }
+    return LoadedModel{.Model = std::move(model), .Images = std::move(images)};
+}
+
+} // namespace
+
+AssetManager::~AssetManager() {
+    m_StopSource.request_stop();
+}
 
 [[nodiscard]] ModelHandle AssetManager::LoadModel(const std::filesystem::path& path) {
     std::lock_guard lock{m_Mutex};
@@ -15,8 +48,8 @@ namespace GEngine {
 
     ModelHandle handle{m_NextModelId++};
     m_PathToHandle[path] = handle;
-    std::shared_future<std::optional<Model>> loadFuture =
-        std::async(std::launch::async, [this, path]() -> std::optional<Model> {
+    std::future<std::optional<LoadedModel>> loadFuture = std::async(
+        std::launch::async, [this, path, stopToken = m_StopSource.get_token()]() -> std::optional<LoadedModel> {
             // const std::filesystem::path cacheFile = path.filename().replace_extension(".gemb");
             // Timer cacheTimer;
             // if (auto cached = m_AssetCache.LoadBinaryModel(cacheFile); cached.has_value()) {
@@ -36,9 +69,9 @@ namespace GEngine {
             GE_CORE_INFO("Loaded {} with assimp in {:.2f} ms", path.string(), importMs);
 
             // m_AssetCache.SaveBinaryModel(cacheFile, *result);
-            return result.value();
+            return DecodeTextures(std::move(*result), stopToken);
         });
-    m_Models[handle.Id] = std::move(loadFuture);
+    m_LoadingModels[handle.Id] = std::move(loadFuture);
     return handle;
 }
 
@@ -48,21 +81,24 @@ namespace GEngine {
 
     std::lock_guard lock{m_Mutex};
     ModelHandle handle{m_NextModelId++};
-    std::promise<std::optional<Model>> ready;
-    ready.set_value(std::move(model));
-    m_Models[handle.Id] = ready.get_future().share();
+    m_LoadingModels[handle.Id] =
+        std::async(std::launch::async, [model = std::move(model), stopToken = m_StopSource.get_token()]() mutable {
+            return DecodeTextures(std::move(model), stopToken);
+        });
     return handle;
 }
 
-[[nodiscard]] const Model* AssetManager::GetModel(ModelHandle handle) const {
+std::optional<LoadedModel> AssetManager::TakeModel(ModelHandle handle) {
     std::lock_guard lock{m_Mutex};
-    auto it = m_Models.find(handle.Id);
-    if (it == m_Models.end())
-        return nullptr;
+    auto it = m_LoadingModels.find(handle.Id);
+    if (it == m_LoadingModels.end())
+        return std::nullopt;
     if (it->second.wait_for(std::chrono::seconds{0}) != std::future_status::ready)
-        return nullptr;
-    const std::optional<Model>& model = it->second.get();
-    return model.has_value() ? &model.value() : nullptr;
+        return std::nullopt;
+
+    std::optional<LoadedModel> model = it->second.get();
+    m_LoadingModels.erase(it);
+    return model;
 }
 
 } // namespace GEngine

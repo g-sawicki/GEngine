@@ -1,9 +1,12 @@
 #pragma once
 
+#include "Core/Utility/Image.hpp"
+
 #include <DirectXCollision.h>
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <variant>
 #include <vector>
 
@@ -50,6 +53,11 @@ struct Model {
     std::vector<Mesh> Meshes;
     std::vector<Material> Materials;
     std::vector<TextureSource> Textures;
+};
+
+struct LoadedModel {
+    Model Model;
+    std::vector<std::optional<Image>> Images;
 };
 
 } // namespace GEngine

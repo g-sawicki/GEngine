@@ -6,8 +6,6 @@
 #include "Graphics/D3D12/Texture.hpp"
 #include "Rendering/UploadEngine.hpp"
 
-#include <expected>
-
 namespace GEngine {
 
 namespace {
@@ -16,12 +14,6 @@ namespace {
     if (isSRGB && format == DXGI_FORMAT_R8G8B8A8_UNORM)
         return DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
     return format;
-}
-
-[[nodiscard]] std::expected<Image, std::string> DecodeImage(const TextureSource& source) {
-    if (const auto* path = std::get_if<std::filesystem::path>(&source.Data))
-        return Image::Load(*path);
-    return Image::Decode(std::get<std::vector<uint8_t>>(source.Data));
 }
 
 } // namespace
@@ -55,7 +47,8 @@ std::shared_ptr<Texture> GpuResourceCache::CreateTexture(const Image& image, con
     return texture;
 }
 
-std::shared_ptr<Texture> GpuResourceCache::CreateTextureFromSource(const TextureSource& source) {
+std::shared_ptr<Texture> GpuResourceCache::GetOrCreateTexture(const TextureSource& source,
+                                                              const std::optional<Image>& image) {
     std::string dedupKey;
     if (const auto* path = std::get_if<std::filesystem::path>(&source.Data)) {
         dedupKey = path->string() + (source.IsSRGB ? "#srgb" : "#linear");
@@ -63,11 +56,8 @@ std::shared_ptr<Texture> GpuResourceCache::CreateTextureFromSource(const Texture
             return it->second;
     }
 
-    const std::expected<Image, std::string> image = DecodeImage(source);
-    if (!image) {
-        GE_CORE_WARN("{}", image.error());
+    if (!image)
         return {};
-    }
 
     std::shared_ptr<Texture> texture = CreateTexture(*image, source.IsSRGB);
     if (!dedupKey.empty())
@@ -97,15 +87,18 @@ MeshGPU GpuResourceCache::StageMesh(const Mesh& mesh) {
     return meshGpu;
 }
 
-void GpuResourceCache::StageModel(const Model& model, const uint32_t cpuModelId) {
+void GpuResourceCache::StageModel(const LoadedModel& loadedModel, const uint32_t cpuModelId) {
+    const Model& model = loadedModel.Model;
+    assert(loadedModel.Images.size() == model.Textures.size());
+
     EnsureDefaultTextures();
 
     GpuModel gpuModel;
     gpuModel.Meshes.reserve(model.Meshes.size());
 
     gpuModel.Textures.reserve(model.Textures.size());
-    for (const TextureSource& source : model.Textures)
-        gpuModel.Textures.push_back(CreateTextureFromSource(source));
+    for (size_t i{}; i < model.Textures.size(); ++i)
+        gpuModel.Textures.push_back(GetOrCreateTexture(model.Textures[i], loadedModel.Images[i]));
 
     const auto srvIndexOr = [&gpuModel](const int32_t textureIndex, const Texture& fallback) {
         if (textureIndex < 0)
@@ -134,10 +127,6 @@ void GpuResourceCache::StageModel(const Model& model, const uint32_t cpuModelId)
 const GpuModel* GpuResourceCache::FindModel(const uint32_t cpuModelId) const noexcept {
     const auto it = m_Models.find(cpuModelId);
     return it != m_Models.end() ? &it->second : nullptr;
-}
-
-bool GpuResourceCache::HasModel(const uint32_t cpuModelId) const noexcept {
-    return m_Models.contains(cpuModelId);
 }
 
 } // namespace GEngine
