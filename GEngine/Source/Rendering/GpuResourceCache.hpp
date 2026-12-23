@@ -38,8 +38,6 @@ class GpuResourceCache {
     void StageMeshGeometry(MeshGPU& outGeometry, const Mesh& mesh);
     std::shared_ptr<Texture> CreateTextureFromSource(const TextureSource& source);
     std::shared_ptr<Texture> CreateTexture(const Image& image, bool isSRGB);
-    uint32_t ResolveTextureIndex(int32_t sourceIndex, uint32_t fallbackIndex, const std::vector<TextureSource>& sources,
-                                 std::unordered_map<int32_t, uint32_t>& inModelDedup);
 
     Device& m_Device;
     UploadEngine& m_UploadEngine;

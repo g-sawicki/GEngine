@@ -7,9 +7,12 @@
 #include <d3d12.h>
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace GEngine {
+
+class Texture;
 
 struct Transform {
     DirectX::XMFLOAT3 Position{0.0f, 0.0f, 0.0f};
@@ -63,6 +66,7 @@ struct GpuMesh {
 
 struct GpuModel {
     std::vector<GpuMesh> Meshes;
+    std::vector<std::shared_ptr<Texture>> Textures;
 };
 
 struct ModelHandle {

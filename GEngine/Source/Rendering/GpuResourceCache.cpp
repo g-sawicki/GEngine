@@ -81,23 +81,6 @@ std::shared_ptr<Texture> GpuResourceCache::CreateTextureFromSource(const Texture
     return texture;
 }
 
-uint32_t GpuResourceCache::ResolveTextureIndex(int32_t sourceIndex, uint32_t fallbackIndex,
-                                               const std::vector<TextureSource>& sources,
-                                               std::unordered_map<int32_t, uint32_t>& inModelDedup) {
-    if (sourceIndex < 0)
-        return fallbackIndex;
-    if (auto it = inModelDedup.find(sourceIndex); it != inModelDedup.end())
-        return it->second;
-
-    uint32_t srvIndex = fallbackIndex;
-    if (static_cast<size_t>(sourceIndex) < sources.size()) {
-        if (std::shared_ptr<Texture> texture = CreateTextureFromSource(sources[sourceIndex]); texture)
-            srvIndex = texture->GetSrvIndex();
-    }
-    inModelDedup[sourceIndex] = srvIndex;
-    return srvIndex;
-}
-
 void GpuResourceCache::StageMeshGeometry(MeshGPU& outGeometry, const Mesh& mesh) {
     outGeometry.VertexStride = static_cast<UINT>(sizeof(Vertex));
     outGeometry.IndexCount = static_cast<UINT>(mesh.Indices.size());
@@ -129,26 +112,27 @@ void GpuResourceCache::StageModel(const Model& model, const uint32_t cpuModelId)
     GpuModel gpuModel;
     gpuModel.Meshes.reserve(model.Meshes.size());
 
-    // Deduplicate texture uploads that appear more than once within a single model.
-    std::unordered_map<int32_t, uint32_t> inModelDedup;
+    gpuModel.Textures.reserve(model.Textures.size());
+    for (const TextureSource& source : model.Textures)
+        gpuModel.Textures.push_back(CreateTextureFromSource(source));
+
+    const auto srvIndexOr = [&gpuModel](const int32_t textureIndex, const Texture& fallback) {
+        if (textureIndex < 0)
+            return fallback.GetSrvIndex();
+        assert(static_cast<size_t>(textureIndex) < gpuModel.Textures.size());
+        const std::shared_ptr<Texture>& texture = gpuModel.Textures[textureIndex];
+        return texture ? texture->GetSrvIndex() : fallback.GetSrvIndex();
+    };
 
     for (const Mesh& mesh : model.Meshes) {
         GpuMesh gpuMesh;
         StageMeshGeometry(gpuMesh.Geometry, mesh);
 
-        gpuMesh.Material.AlbedoIndex = m_DefaultAlbedo->GetSrvIndex();
-        gpuMesh.Material.NormalIndex = m_DefaultNormal->GetSrvIndex();
-        gpuMesh.Material.RoughnessMetallicIndex = m_DefaultRoughnessMetallic->GetSrvIndex();
-
-        if (mesh.MaterialIndex < model.Materials.size()) {
-            const Material& material = model.Materials[mesh.MaterialIndex];
-            gpuMesh.Material.AlbedoIndex = ResolveTextureIndex(
-                material.BaseColorTextureIndex, gpuMesh.Material.AlbedoIndex, model.Textures, inModelDedup);
-            gpuMesh.Material.NormalIndex = ResolveTextureIndex(
-                material.NormalTextureIndex, gpuMesh.Material.NormalIndex, model.Textures, inModelDedup);
-            gpuMesh.Material.RoughnessMetallicIndex = ResolveTextureIndex(
-                material.RoughnessMetallic, gpuMesh.Material.RoughnessMetallicIndex, model.Textures, inModelDedup);
-        }
+        assert(mesh.MaterialIndex < model.Materials.size());
+        const Material& material = model.Materials[mesh.MaterialIndex];
+        gpuMesh.Material.AlbedoIndex = srvIndexOr(material.BaseColorTextureIndex, *m_DefaultAlbedo);
+        gpuMesh.Material.NormalIndex = srvIndexOr(material.NormalTextureIndex, *m_DefaultNormal);
+        gpuMesh.Material.RoughnessMetallicIndex = srvIndexOr(material.RoughnessMetallic, *m_DefaultRoughnessMetallic);
 
         gpuModel.Meshes.push_back(std::move(gpuMesh));
     }

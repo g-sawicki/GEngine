@@ -43,6 +43,9 @@ namespace GEngine {
 }
 
 [[nodiscard]] ModelHandle AssetManager::AddModel(Model model) {
+    if (model.Materials.empty())
+        model.Materials.emplace_back();
+
     std::lock_guard lock{m_Mutex};
     ModelHandle handle{m_NextModelId++};
     std::promise<std::optional<Model>> ready;
