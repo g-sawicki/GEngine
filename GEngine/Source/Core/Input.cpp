@@ -4,8 +4,17 @@
 
 namespace GEngine {
 
+namespace {
+
+[[nodiscard]] bool IsWindowFocused() {
+    const HWND activeWindow{::GetActiveWindow()};
+    return activeWindow != nullptr && activeWindow == ::GetForegroundWindow();
+}
+
+} // namespace
+
 bool Input::IsKeyDown(int vkCode) {
-    return (::GetAsyncKeyState(vkCode) & 0x8000) != 0;
+    return IsWindowFocused() && (::GetAsyncKeyState(vkCode) & 0x8000) != 0;
 }
 
 POINT Input::GetCursorPosition() {
