@@ -69,26 +69,29 @@ Image Image::FromPixels(const void* data, const uint32_t width, const uint32_t h
 }
 
 Image Image::Shrink(const Image& image) {
-    Image shrunk{std::max(1u, image.m_Width / 2), std::max(1u, image.m_Height / 2), image.m_Format};
-
-    const auto resize = [&](const auto stbirResize, const stbir_pixel_layout layout) {
-        return stbirResize(image.m_Data.data(), static_cast<int>(image.m_Width), static_cast<int>(image.m_Height), 0,
-                           shrunk.m_Data.data(), static_cast<int>(shrunk.m_Width), static_cast<int>(shrunk.m_Height), 0,
-                           layout) != nullptr;
-    };
-
-    bool succeeded{};
+    stbir_pixel_layout layout{STBIR_4CHANNEL};
+    stbir_datatype dataType{};
+    stbir_filter filter{STBIR_FILTER_DEFAULT};
     switch (image.m_Format) {
     case DXGI_FORMAT_R8G8B8A8_UNORM:
-        succeeded = resize(stbir_resize_uint8_linear, STBIR_4CHANNEL);
+        dataType = STBIR_TYPE_UINT8;
         break;
     case DXGI_FORMAT_R8G8B8A8_UNORM_SRGB:
-        succeeded = resize(stbir_resize_uint8_srgb, STBIR_RGBA);
+        layout = STBIR_RGBA;
+        dataType = STBIR_TYPE_UINT8_SRGB;
+        break;
+    case DXGI_FORMAT_R32G32B32A32_FLOAT:
+        filter = STBIR_FILTER_BOX;
+        dataType = STBIR_TYPE_FLOAT;
         break;
     default:
         throw std::invalid_argument("Image format can't be shrunk");
     }
-    if (!succeeded)
+
+    Image shrunk{std::max(1u, image.m_Width / 2), std::max(1u, image.m_Height / 2), image.m_Format};
+    if (!stbir_resize(image.m_Data.data(), static_cast<int>(image.m_Width), static_cast<int>(image.m_Height), 0,
+                      shrunk.m_Data.data(), static_cast<int>(shrunk.m_Width), static_cast<int>(shrunk.m_Height), 0,
+                      layout, dataType, STBIR_EDGE_CLAMP, filter))
         throw std::runtime_error("Failed to shrink image");
 
     return shrunk;
