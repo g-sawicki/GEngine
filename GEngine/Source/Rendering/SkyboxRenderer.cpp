@@ -74,7 +74,7 @@ void SkyboxRenderer::Update(const Skybox& skybox) {
 
     m_Path = skybox.Path;
 
-    const std::expected<Image, std::string> panorama = Image::Load(skybox.Path);
+    const std::expected<Image, std::string> panorama = Image::Load(skybox.Path, false);
     if (!panorama) {
         GE_CORE_WARN("{}", panorama.error());
         return;

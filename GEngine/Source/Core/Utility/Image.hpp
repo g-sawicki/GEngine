@@ -16,12 +16,10 @@ namespace GEngine {
 
 class Image {
   public:
-    Image() = default;
-
-    [[nodiscard]] static std::expected<Image, std::string> Load(const std::filesystem::path& path);
-    [[nodiscard]] static std::expected<Image, std::string> Decode(std::span<const uint8_t> bytes);
-    [[nodiscard]] static Image FromRGBA8(const void* data, uint32_t width, uint32_t height);
-    [[nodiscard]] static Image Shrink(const Image& image, bool isSRGB);
+    [[nodiscard]] static std::expected<Image, std::string> Load(const std::filesystem::path& path, bool isSRGB);
+    [[nodiscard]] static std::expected<Image, std::string> Decode(std::span<const uint8_t> bytes, bool isSRGB);
+    [[nodiscard]] static Image FromPixels(const void* data, uint32_t width, uint32_t height, DXGI_FORMAT format);
+    [[nodiscard]] static Image Shrink(const Image& image);
 
     GE_NO_COPY_DEFAULT_MOVE(Image)
 
@@ -31,7 +29,7 @@ class Image {
     [[nodiscard]] DXGI_FORMAT GetFormat() const noexcept { return m_Format; }
 
   private:
-    void AdoptDecoded(void* decoded, uint32_t width, uint32_t height, bool isHdr);
+    Image(uint32_t width, uint32_t height, DXGI_FORMAT format);
 
     std::vector<uint8_t> m_Data;
     uint32_t m_Width{};

@@ -13,8 +13,8 @@ namespace {
 
 [[nodiscard]] std::expected<Image, std::string> DecodeImage(const TextureSource& source) {
     if (const auto* path = std::get_if<std::filesystem::path>(&source.Data))
-        return Image::Load(*path);
-    return Image::Decode(std::get<std::vector<uint8_t>>(source.Data));
+        return Image::Load(*path, source.IsSRGB);
+    return Image::Decode(std::get<std::vector<uint8_t>>(source.Data), source.IsSRGB);
 }
 
 [[nodiscard]] std::optional<LoadedModel> DecodeTextures(Model model, const std::stop_token& stopToken) {
@@ -26,7 +26,7 @@ namespace {
 
         std::expected<Image, std::string> image = DecodeImage(source);
         if (image) {
-            textureMips.push_back(GenerateMips(std::move(*image), source.IsSRGB));
+            textureMips.push_back(GenerateMips(std::move(*image)));
         } else {
             GE_CORE_WARN("{}", image.error());
             textureMips.emplace_back();

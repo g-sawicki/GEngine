@@ -8,16 +8,6 @@
 
 namespace GEngine {
 
-namespace {
-
-[[nodiscard]] DXGI_FORMAT PickFormat(const DXGI_FORMAT format, const bool isSRGB) noexcept {
-    if (isSRGB && format == DXGI_FORMAT_R8G8B8A8_UNORM)
-        return DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
-    return format;
-}
-
-} // namespace
-
 GpuResourceCache::GpuResourceCache(Device& device, UploadEngine& uploads) : m_Device(device), m_UploadEngine(uploads) {}
 
 void GpuResourceCache::EnsureDefaultTextures() {
@@ -28,16 +18,16 @@ void GpuResourceCache::EnsureDefaultTextures() {
     static constexpr uint8_t kFlatNormalPixel[]{128, 128, 255, 255};
     static constexpr uint8_t kDefaultRoughnessMetallicPixel[]{255, 255, 0, 255};
 
-    const Image albedo = Image::FromRGBA8(kWhitePixel, 1, 1);
-    const Image normal = Image::FromRGBA8(kFlatNormalPixel, 1, 1);
-    const Image roughnessMetallic = Image::FromRGBA8(kDefaultRoughnessMetallicPixel, 1, 1);
+    const Image albedo = Image::FromPixels(kWhitePixel, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM);
+    const Image normal = Image::FromPixels(kFlatNormalPixel, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM);
+    const Image roughnessMetallic = Image::FromPixels(kDefaultRoughnessMetallicPixel, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM);
 
-    m_DefaultAlbedo = CreateTexture({&albedo, 1}, false);
-    m_DefaultNormal = CreateTexture({&normal, 1}, false);
-    m_DefaultRoughnessMetallic = CreateTexture({&roughnessMetallic, 1}, false);
+    m_DefaultAlbedo = CreateTexture({&albedo, 1});
+    m_DefaultNormal = CreateTexture({&normal, 1});
+    m_DefaultRoughnessMetallic = CreateTexture({&roughnessMetallic, 1});
 }
 
-std::shared_ptr<Texture> GpuResourceCache::CreateTexture(const std::span<const Image> mips, const bool isSRGB) {
+std::shared_ptr<Texture> GpuResourceCache::CreateTexture(const std::span<const Image> mips) {
     assert(mips.size() > 0);
     const Image& image = mips.front();
     auto texture = std::make_shared<Texture>();
@@ -45,7 +35,7 @@ std::shared_ptr<Texture> GpuResourceCache::CreateTexture(const std::span<const I
         .Width = image.GetWidth(),
         .Height = image.GetHeight(),
         .MipCount = static_cast<uint16_t>(mips.size()),
-        .Format = PickFormat(image.GetFormat(), isSRGB),
+        .Format = image.GetFormat(),
         .Usage = TextureUsage::ShaderResource,
     };
     texture->Create(m_Device, desc);
@@ -70,7 +60,7 @@ std::shared_ptr<Texture> GpuResourceCache::GetOrCreateTexture(const TextureSourc
     if (mips.empty())
         return {};
 
-    std::shared_ptr<Texture> texture = CreateTexture(mips, source.IsSRGB);
+    std::shared_ptr<Texture> texture = CreateTexture(mips);
     if (!dedupKey.empty())
         m_Textures[dedupKey] = texture;
     return texture;

@@ -31,7 +31,7 @@ class GpuResourceCache {
   private:
     void EnsureDefaultTextures();
     std::shared_ptr<Texture> GetOrCreateTexture(const TextureSource& source, std::span<const Image> mips);
-    std::shared_ptr<Texture> CreateTexture(std::span<const Image> mips, bool isSRGB);
+    std::shared_ptr<Texture> CreateTexture(std::span<const Image> mips);
 
     Device& m_Device;
     UploadEngine& m_UploadEngine;
