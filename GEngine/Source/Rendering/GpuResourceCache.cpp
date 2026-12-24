@@ -28,27 +28,38 @@ void GpuResourceCache::EnsureDefaultTextures() {
     static constexpr uint8_t kFlatNormalPixel[]{128, 128, 255, 255};
     static constexpr uint8_t kDefaultRoughnessMetallicPixel[]{255, 255, 0, 255};
 
-    m_DefaultAlbedo = CreateTexture(Image::FromRGBA8(kWhitePixel, 1, 1), false);
-    m_DefaultNormal = CreateTexture(Image::FromRGBA8(kFlatNormalPixel, 1, 1), false);
-    m_DefaultRoughnessMetallic = CreateTexture(Image::FromRGBA8(kDefaultRoughnessMetallicPixel, 1, 1), false);
+    const Image albedo = Image::FromRGBA8(kWhitePixel, 1, 1);
+    const Image normal = Image::FromRGBA8(kFlatNormalPixel, 1, 1);
+    const Image roughnessMetallic = Image::FromRGBA8(kDefaultRoughnessMetallicPixel, 1, 1);
+
+    m_DefaultAlbedo = CreateTexture({&albedo, 1}, false);
+    m_DefaultNormal = CreateTexture({&normal, 1}, false);
+    m_DefaultRoughnessMetallic = CreateTexture({&roughnessMetallic, 1}, false);
 }
 
-std::shared_ptr<Texture> GpuResourceCache::CreateTexture(const Image& image, const bool isSRGB) {
+std::shared_ptr<Texture> GpuResourceCache::CreateTexture(const std::span<const Image> mips, const bool isSRGB) {
+    assert(mips.size() > 0);
+    const Image& image = mips.front();
     auto texture = std::make_shared<Texture>();
     const TextureDesc desc{
         .Width = image.GetWidth(),
         .Height = image.GetHeight(),
+        .MipCount = static_cast<uint16_t>(mips.size()),
         .Format = PickFormat(image.GetFormat(), isSRGB),
         .Usage = TextureUsage::ShaderResource,
     };
     texture->Create(m_Device, desc);
-    const SubresourceData data{image.GetData().data()};
-    m_UploadEngine.UploadTexture(*texture, {&data, 1});
+    std::vector<SubresourceData> subresourceData;
+    subresourceData.reserve(mips.size());
+    for (const Image& mip : mips) {
+        subresourceData.emplace_back(mip.GetData().data());
+    }
+    m_UploadEngine.UploadTexture(*texture, subresourceData);
     return texture;
 }
 
 std::shared_ptr<Texture> GpuResourceCache::GetOrCreateTexture(const TextureSource& source,
-                                                              const std::optional<Image>& image) {
+                                                              const std::span<const Image> mips) {
     std::string dedupKey;
     if (const auto* path = std::get_if<std::filesystem::path>(&source.Data)) {
         dedupKey = path->string() + (source.IsSRGB ? "#srgb" : "#linear");
@@ -56,10 +67,10 @@ std::shared_ptr<Texture> GpuResourceCache::GetOrCreateTexture(const TextureSourc
             return it->second;
     }
 
-    if (!image)
+    if (mips.empty())
         return {};
 
-    std::shared_ptr<Texture> texture = CreateTexture(*image, source.IsSRGB);
+    std::shared_ptr<Texture> texture = CreateTexture(mips, source.IsSRGB);
     if (!dedupKey.empty())
         m_Textures[dedupKey] = texture;
     return texture;
@@ -89,7 +100,7 @@ MeshGPU GpuResourceCache::StageMesh(const Mesh& mesh) {
 
 void GpuResourceCache::StageModel(const LoadedModel& loadedModel, const uint32_t cpuModelId) {
     const Model& model = loadedModel.Model;
-    assert(loadedModel.Images.size() == model.Textures.size());
+    assert(loadedModel.TextureMips.size() == model.Textures.size());
 
     EnsureDefaultTextures();
 
@@ -98,7 +109,7 @@ void GpuResourceCache::StageModel(const LoadedModel& loadedModel, const uint32_t
 
     gpuModel.Textures.reserve(model.Textures.size());
     for (size_t i{}; i < model.Textures.size(); ++i)
-        gpuModel.Textures.push_back(GetOrCreateTexture(model.Textures[i], loadedModel.Images[i]));
+        gpuModel.Textures.push_back(GetOrCreateTexture(model.Textures[i], loadedModel.TextureMips[i]));
 
     const auto srvIndexOr = [&gpuModel](const int32_t textureIndex, const Texture& fallback) {
         if (textureIndex < 0)

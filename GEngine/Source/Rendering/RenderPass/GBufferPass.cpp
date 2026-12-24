@@ -25,6 +25,7 @@ RootSignature GBufferPass::CreateRootSignature(Device& device) {
         .AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP,
         .MaxAnisotropy = 16,
         .ComparisonFunc = D3D12_COMPARISON_FUNC_ALWAYS,
+        .MaxLOD = D3D12_FLOAT32_MAX,
         .ShaderRegister = 0,
         .ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL,
     };

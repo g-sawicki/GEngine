@@ -6,7 +6,6 @@
 
 #include <cstdint>
 #include <filesystem>
-#include <optional>
 #include <variant>
 #include <vector>
 
@@ -57,7 +56,7 @@ struct Model {
 
 struct LoadedModel {
     Model Model;
-    std::vector<std::optional<Image>> Images;
+    std::vector<std::vector<Image>> TextureMips;
 };
 
 } // namespace GEngine

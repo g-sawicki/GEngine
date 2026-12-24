@@ -16,9 +16,14 @@ FetchContent_Declare(
     GIT_TAG        master
     GIT_SHALLOW    TRUE
 )
-FetchContent_MakeAvailable(stb)
+FetchContent_Declare(
+    stb_image_resize
+    GIT_REPOSITORY https://github.com/nothings/stb_image_resize.git
+    GIT_TAG        7ac3d1fd2d38e4b5969b3c1a472c8e6eb0dfea2b
+)
+FetchContent_MakeAvailable(stb stb_image_resize)
 add_library(stb INTERFACE)
-target_include_directories(stb INTERFACE "${stb_SOURCE_DIR}")
+target_include_directories(stb INTERFACE "${stb_SOURCE_DIR}" "${stb_image_resize_SOURCE_DIR}")
 
 # assimp
 FetchContent_Declare(

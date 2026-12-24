@@ -3,6 +3,7 @@
 #include "AssetManager.hpp"
 
 #include "Core/Utility/Image.hpp"
+#include "Core/Utility/MipsGenerator.hpp"
 #include "Core/Utility/Timer.hpp"
 #include "ModelLoader.hpp"
 
@@ -17,21 +18,21 @@ namespace {
 }
 
 [[nodiscard]] std::optional<LoadedModel> DecodeTextures(Model model, const std::stop_token& stopToken) {
-    std::vector<std::optional<Image>> images;
-    images.reserve(model.Textures.size());
+    std::vector<std::vector<Image>> textureMips;
+    textureMips.reserve(model.Textures.size());
     for (const TextureSource& source : model.Textures) {
         if (stopToken.stop_requested())
             return std::nullopt;
 
         std::expected<Image, std::string> image = DecodeImage(source);
         if (image) {
-            images.emplace_back(std::move(*image));
+            textureMips.push_back(GenerateMips(std::move(*image), source.IsSRGB));
         } else {
             GE_CORE_WARN("{}", image.error());
-            images.emplace_back(std::nullopt);
+            textureMips.emplace_back();
         }
     }
-    return LoadedModel{.Model = std::move(model), .Images = std::move(images)};
+    return LoadedModel{.Model = std::move(model), .TextureMips = std::move(textureMips)};
 }
 
 } // namespace

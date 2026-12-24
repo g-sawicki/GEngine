@@ -6,7 +6,7 @@
 
 #include <cstdint>
 #include <memory>
-#include <optional>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -30,8 +30,8 @@ class GpuResourceCache {
 
   private:
     void EnsureDefaultTextures();
-    std::shared_ptr<Texture> GetOrCreateTexture(const TextureSource& source, const std::optional<Image>& image);
-    std::shared_ptr<Texture> CreateTexture(const Image& image, bool isSRGB);
+    std::shared_ptr<Texture> GetOrCreateTexture(const TextureSource& source, std::span<const Image> mips);
+    std::shared_ptr<Texture> CreateTexture(std::span<const Image> mips, bool isSRGB);
 
     Device& m_Device;
     UploadEngine& m_UploadEngine;

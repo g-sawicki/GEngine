@@ -77,6 +77,8 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Source/Core/Utility/Image.hpp"
     "Source/Core/Utility/Math.hpp"
     "Source/Core/Utility/MersenneTwister.hpp"
+    "Source/Core/Utility/MipsGenerator.cpp"
+    "Source/Core/Utility/MipsGenerator.hpp"
     "Source/Core/Utility/Timer.hpp"
 
     "Source/Core/UI/UiOverlay.hpp"

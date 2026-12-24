@@ -21,6 +21,7 @@ class Image {
     [[nodiscard]] static std::expected<Image, std::string> Load(const std::filesystem::path& path);
     [[nodiscard]] static std::expected<Image, std::string> Decode(std::span<const uint8_t> bytes);
     [[nodiscard]] static Image FromRGBA8(const void* data, uint32_t width, uint32_t height);
+    [[nodiscard]] static Image Shrink(const Image& image, bool isSRGB);
 
     GE_NO_COPY_DEFAULT_MOVE(Image)
 
