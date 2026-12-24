@@ -4,15 +4,18 @@
 
 struct VSInput {
     float3 position : POSITION;
+    float2 uv : TEXCOORD;
 };
 
 struct PSInput {
     float4 position : SV_POSITION;
+    float2 uv : TEXCOORD0;
 };
 
 ConstantBuffer<ShadowPassConstants> constantsCB : register(b0);
 ConstantBuffer<CascadedShadowMapsData> cascadedShadowMapsDataCB : register(b1);
 ConstantBuffer<SceneInfo> sceneInfoCB : register(b2);
+SamplerState texSampler : register(s0);
 
 [shader("vertex")]
 PSInput VSMain(VSInput input, uint instanceId : SV_InstanceID) {
@@ -23,8 +26,13 @@ PSInput VSMain(VSInput input, uint instanceId : SV_InstanceID) {
     const float3 worldPos = mul(instanceData.world, float4(input.position, 1.0f));
     const row_major float4x4 lightViewProjection = cascadedShadowMapsDataCB.lightViewProjection[constantsCB.CascadeIndex];
     output.position = mul(float4(worldPos, 1.0f), lightViewProjection);
+    output.uv = input.uv;
     return output;
 }
 
 [shader("pixel")]
-void PSMain(PSInput input) {}
+void PSMain(PSInput input) {
+    Texture2D<float4> albedoTexture = ResourceDescriptorHeap[constantsCB.AlbedoIndex];
+    if (albedoTexture.Sample(texSampler, input.uv).a < constantsCB.AlphaCutoff)
+        discard;
+}

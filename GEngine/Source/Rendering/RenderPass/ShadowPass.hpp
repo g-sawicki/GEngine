@@ -26,10 +26,11 @@ class ShadowPass {
   private:
     static RootSignature CreateRootSignature(Device& device);
     static PipelineState CreatePipelineState(Device& device, const RootSignature& rootSignature,
-                                             DXGI_FORMAT depthFormat);
+                                             DXGI_FORMAT depthFormat, bool isAlphaTested);
 
     RootSignature m_RootSignature;
-    PipelineState m_PipelineState;
+    PipelineState m_OpaquePipelineState;
+    PipelineState m_AlphaTestedPipelineState;
 };
 
 } // namespace GEngine::RenderPass

@@ -6,12 +6,14 @@
 #include "Graphics/D3D12/Shader.hpp"
 #include "Interop/ShadowPass.h"
 #include "Rendering/DrawMesh.hpp"
+#include "Scene/Model.hpp"
 
 namespace GEngine::RenderPass {
 
 ShadowPass::ShadowPass(Device& device, DXGI_FORMAT depthFormat)
     : m_RootSignature(CreateRootSignature(device)),
-      m_PipelineState(CreatePipelineState(device, m_RootSignature, depthFormat)) {}
+      m_OpaquePipelineState(CreatePipelineState(device, m_RootSignature, depthFormat, false)),
+      m_AlphaTestedPipelineState(CreatePipelineState(device, m_RootSignature, depthFormat, true)) {}
 
 RootSignature ShadowPass::CreateRootSignature(Device& device) {
     CD3DX12_ROOT_PARAMETER1 rootParams[3]{};
@@ -19,9 +21,22 @@ RootSignature ShadowPass::CreateRootSignature(Device& device) {
     rootParams[1].InitAsConstantBufferView(1);
     rootParams[2].InitAsConstantBufferView(2);
 
+    const D3D12_STATIC_SAMPLER_DESC sampler{
+        .Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR,
+        .AddressU = D3D12_TEXTURE_ADDRESS_MODE_WRAP,
+        .AddressV = D3D12_TEXTURE_ADDRESS_MODE_WRAP,
+        .AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP,
+        .ComparisonFunc = D3D12_COMPARISON_FUNC_ALWAYS,
+        .MaxLOD = D3D12_FLOAT32_MAX,
+        .ShaderRegister = 0,
+        .ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL,
+    };
+
     D3D12_ROOT_SIGNATURE_DESC1 rootSigDesc{};
     rootSigDesc.NumParameters = static_cast<UINT>(std::size(rootParams));
     rootSigDesc.pParameters = rootParams;
+    rootSigDesc.NumStaticSamplers = 1;
+    rootSigDesc.pStaticSamplers = &sampler;
     rootSigDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT |
                         D3D12_ROOT_SIGNATURE_FLAG_CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED;
 
@@ -29,10 +44,12 @@ RootSignature ShadowPass::CreateRootSignature(Device& device) {
 }
 
 PipelineState ShadowPass::CreatePipelineState(Device& device, const RootSignature& rootSignature,
-                                              DXGI_FORMAT depthFormat) {
+                                              DXGI_FORMAT depthFormat, const bool isAlphaTested) {
     D3D12_INPUT_ELEMENT_DESC inputLayout[] = {
         {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
          D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+        {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, offsetof(Vertex, UV), D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
+         0},
     };
 
     const Shader vertexShader{"Assets/Shaders/shadow_pass_vs.cso"};
@@ -41,7 +58,7 @@ PipelineState ShadowPass::CreatePipelineState(Device& device, const RootSignatur
     D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{
         .pRootSignature = rootSignature.Get(),
         .VS = vertexShader.GetBytecode(),
-        .PS = pixelShader.GetBytecode(),
+        .PS = isAlphaTested ? pixelShader.GetBytecode() : D3D12_SHADER_BYTECODE{},
         .BlendState = CD3DX12_BLEND_DESC(D3D12_DEFAULT),
         .SampleMask = UINT_MAX,
         .RasterizerState = CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT),
@@ -69,7 +86,6 @@ void ShadowPass::OnRender(CommandList& commandList, Texture& shadowMapTexture, c
     cmdList->RSSetScissorRects(1, &scissorRect);
 
     cmdList->SetGraphicsRootSignature(m_RootSignature.Get());
-    cmdList->SetPipelineState(m_PipelineState.Get());
     cmdList->SetGraphicsRootConstantBufferView(1, cascadedShadowMapsDataCB.GetGPUVirtualAddress());
     cmdList->SetGraphicsRootConstantBufferView(2, sceneInfoCB.GetGPUVirtualAddress());
 
@@ -84,7 +100,11 @@ void ShadowPass::OnRender(CommandList& commandList, Texture& shadowMapTexture, c
             const ShadowPassConstants constants{
                 .CascadeIndex = cascadeIndex,
                 .InstanceDataStart = batch.InstanceStart,
+                .AlbedoIndex = batch.Material.AlbedoIndex,
+                .AlphaCutoff = batch.Material.AlphaCutoff,
             };
+            const bool isAlphaTested = batch.Material.AlphaCutoff > 0.0f;
+            cmdList->SetPipelineState(isAlphaTested ? m_AlphaTestedPipelineState.Get() : m_OpaquePipelineState.Get());
             cmdList->SetGraphicsRoot32BitConstants(0, RootConstantCount<ShadowPassConstants>, &constants, 0);
 
             DrawMesh(commandList, *batch.Mesh, batch.InstanceCount);
