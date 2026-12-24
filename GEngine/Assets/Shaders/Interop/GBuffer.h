@@ -10,6 +10,7 @@ struct GBufferConstants {
     uint32_t NormalIndex;
     uint32_t RoughnessMetallicIndex;
     uint32_t InstanceDataStart;
+    float AlphaCutoff;
 };
 
 #endif // SHADER_INTEROP_GBUFFER_H

@@ -126,6 +126,7 @@ void GBufferPass::OnRender(CommandList& commandList, const GBufferTextures& gBuf
             .NormalIndex = batch.Material.NormalIndex,
             .RoughnessMetallicIndex = batch.Material.RoughnessMetallicIndex,
             .InstanceDataStart = batch.InstanceStart,
+            .AlphaCutoff = batch.Material.AlphaCutoff,
         };
         cmdList->SetGraphicsRoot32BitConstants(0, RootConstantCount<GBufferConstants>, &constants, 0);
 

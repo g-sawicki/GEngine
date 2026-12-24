@@ -51,7 +51,7 @@ GBufferRenderTargets PSMain(PSInput input) {
     Texture2D<float3> roughnessMetallicTexture = ResourceDescriptorHeap[constantsCB.RoughnessMetallicIndex];
 
     const float4 albedo = albedoTexture.Sample(texSampler, input.uv);
-    if (albedo.a < 0.01f)
+    if (albedo.a < constantsCB.AlphaCutoff)
         discard;
     const float3 normalTS = normalTexture.Sample(texSampler, input.uv) * 2.0f - 1.0f;
     const float2 roughnessMetallic = roughnessMetallicTexture.Sample(texSampler, input.uv).gb;

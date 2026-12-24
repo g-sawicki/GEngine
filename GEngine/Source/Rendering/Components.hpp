@@ -40,6 +40,7 @@ struct MaterialGPU {
     uint32_t AlbedoIndex{};
     uint32_t NormalIndex{};
     uint32_t RoughnessMetallicIndex{};
+    float AlphaCutoff{};
 };
 
 struct RenderInstance {

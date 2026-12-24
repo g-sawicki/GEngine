@@ -128,6 +128,7 @@ void GpuResourceCache::StageModel(const LoadedModel& loadedModel, const uint32_t
         gpuMesh.Material.AlbedoIndex = srvIndexOr(material.BaseColorTextureIndex, *m_DefaultAlbedo);
         gpuMesh.Material.NormalIndex = srvIndexOr(material.NormalTextureIndex, *m_DefaultNormal);
         gpuMesh.Material.RoughnessMetallicIndex = srvIndexOr(material.RoughnessMetallic, *m_DefaultRoughnessMetallic);
+        gpuMesh.Material.AlphaCutoff = material.AlphaCutoff;
 
         gpuModel.Meshes.push_back(std::move(gpuMesh));
     }

@@ -125,6 +125,7 @@ void ForwardLightingPass::OnRender(CommandList& commandList, const Texture& colo
         constants.NormalIndex = batch.Material.NormalIndex;
         constants.RoughnessMetallicIndex = batch.Material.RoughnessMetallicIndex;
         constants.InstanceDataStart = batch.InstanceStart;
+        constants.AlphaCutoff = batch.Material.AlphaCutoff;
         cmdList->SetGraphicsRoot32BitConstants(0, RootConstantCount<ForwardLightingConstants>, &constants, 0);
 
         DrawMesh(commandList, *batch.Mesh, batch.InstanceCount);

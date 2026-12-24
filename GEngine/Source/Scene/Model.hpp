@@ -30,6 +30,7 @@ struct Material {
     int32_t BaseColorTextureIndex{-1};
     int32_t NormalTextureIndex{-1};
     int32_t RoughnessMetallic{-1};
+    float AlphaCutoff{};
 };
 
 [[nodiscard]] inline DirectX::BoundingBox ComputeMeshBounds(const std::vector<Vertex>& vertices) noexcept {

@@ -367,7 +367,7 @@ void Renderer::BuildMeshBatches(std::span<const RenderInstance> instances, const
     const auto batchKey = [&instances](const uint32_t index) {
         const RenderInstance& instance = instances[index];
         return std::tuple{instance.Mesh, instance.Material.AlbedoIndex, instance.Material.NormalIndex,
-                          instance.Material.RoughnessMetallicIndex};
+                          instance.Material.RoughnessMetallicIndex, instance.Material.AlphaCutoff};
     };
     std::ranges::stable_sort(order, {}, batchKey);
 

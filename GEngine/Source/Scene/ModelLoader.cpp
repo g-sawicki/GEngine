@@ -2,10 +2,26 @@
 
 #include "ModelLoader.hpp"
 
+#include <assimp/GltfMaterial.h>
+
 #include <cstdlib>
 #include <utility>
 
 namespace GEngine {
+
+namespace {
+
+[[nodiscard]] float GetAlphaCutoff(const aiMaterial& material) {
+    aiString alphaMode;
+    material.Get(AI_MATKEY_GLTF_ALPHAMODE, alphaMode);
+
+    float cutoff{};
+    if (alphaMode == aiString("MASK") || alphaMode == aiString("BLEND"))
+        material.Get(AI_MATKEY_GLTF_ALPHACUTOFF, cutoff);
+    return cutoff;
+}
+
+} // namespace
 
 ModelLoader::ModelLoader(const std::filesystem::path& filepath)
     : m_ModelPath(filepath), m_ModelDirectory(filepath.parent_path()) {}
@@ -97,7 +113,8 @@ int32_t ModelLoader::ProcessMaterial(const aiMaterial* material) {
     int32_t materialIndex = static_cast<int32_t>(m_Model.Materials.size());
     m_Model.Materials.emplace_back(ProcessTexture(material, aiTextureType_BASE_COLOR, /*isSRGB*/ true),
                                    ProcessTexture(material, aiTextureType_NORMALS, /*isSRGB*/ false),
-                                   ProcessTexture(material, aiTextureType_GLTF_METALLIC_ROUGHNESS, /*isSRGB*/ false));
+                                   ProcessTexture(material, aiTextureType_GLTF_METALLIC_ROUGHNESS, /*isSRGB*/ false),
+                                   GetAlphaCutoff(*material));
     m_MaterialToIndexMap[material] = materialIndex;
     return materialIndex;
 }

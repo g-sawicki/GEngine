@@ -9,6 +9,7 @@ struct ForwardLightingConstants {
     uint32_t RoughnessMetallicIndex;
     uint32_t ShadowIndex;
     uint32_t InstanceDataStart;
+    float AlphaCutoff;
 };
 
 #endif // SHADER_INTEROP_FORWARD_LIGHTING_H
