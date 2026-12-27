@@ -17,7 +17,7 @@ class Application {
     };
 
     Application(const Specification& specification);
-    virtual ~Application() = default;
+    virtual ~Application();
 
     GE_NO_COPY_NO_MOVE(Application)
 
@@ -32,10 +32,13 @@ class Application {
     [[nodiscard]] bool WantsUiKeyboardCapture() const noexcept;
 
   private:
-    void OnDestroy();
+    void Initialize();
+    void RunMainLoop();
     void Render();
     void HandleResize(uint32_t width, uint32_t height);
     LRESULT HandleMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
+
+    std::unique_ptr<Window> m_Window;
 
   protected:
     AssetManager m_AssetManager{};
@@ -43,7 +46,6 @@ class Application {
     Scene m_Scene{};
 
   private:
-    std::unique_ptr<Window> m_Window;
     std::unique_ptr<UI::Overlay> m_UiOverlay;
 
     Specification m_Specification{};

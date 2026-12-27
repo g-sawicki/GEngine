@@ -11,8 +11,29 @@ namespace GEngine {
 
 Application::Application(const Specification& specification) : m_Specification(specification) {}
 
+Application::~Application() {
+    try {
+        if (m_Renderer)
+            m_Renderer->Flush();
+    } catch (const std::exception& error) {
+        GE_CORE_ERROR("{}", error.what());
+    }
+}
+
 int Application::Run() {
     Log::Init();
+
+    try {
+        Initialize();
+        RunMainLoop();
+        return EXIT_SUCCESS;
+    } catch (const std::exception& error) {
+        GE_CORE_ERROR("{}", error.what());
+        return EXIT_FAILURE;
+    }
+}
+
+void Application::Initialize() {
     const HINSTANCE hInstance{::GetModuleHandle(nullptr)};
 
     std::vector<CommandLine::Argument> args{
@@ -38,9 +59,11 @@ int Application::Run() {
     m_UiOverlay = std::make_unique<UI::ImGuiLayer>(std::move(platformBackend), std::move(rendererBackend));
 
     OnInit();
+}
 
+void Application::RunMainLoop() {
     GE_CORE_INFO("Running the application.");
-    int result{m_Window->Run([this]() {
+    m_Window->Run([this]() {
         // Delta time
         auto now{std::chrono::high_resolution_clock::now()};
         float deltaTime{std::min(std::chrono::duration<float>(now - m_PrevTime).count(), 0.25f)};
@@ -67,13 +90,7 @@ int Application::Run() {
         if (m_Renderer->IsDeviceRemoved()) {
             m_Window->Quit();
         }
-    })};
-
-    OnDestroy();
-
-    m_Renderer.reset();
-
-    return result;
+    });
 }
 
 void Application::OnInit() {}
@@ -86,14 +103,6 @@ bool Application::WantsUiMouseCapture() const noexcept {
 
 bool Application::WantsUiKeyboardCapture() const noexcept {
     return m_UiOverlay && m_UiOverlay->WantsKeyboardCapture();
-}
-
-void Application::OnDestroy() {
-    m_Renderer->Flush();
-    if (m_UiOverlay) {
-        m_UiOverlay->Shutdown();
-        m_UiOverlay.reset();
-    }
 }
 
 void Application::HandleResize(uint32_t width, uint32_t height) {

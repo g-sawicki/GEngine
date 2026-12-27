@@ -16,6 +16,7 @@ Window::Window(HINSTANCE hInstance, const std::wstring& title, uint32_t clientWi
 
 Window::~Window() {
     if (m_hWnd) {
+        ::SetWindowLongPtrW(m_hWnd, GWLP_USERDATA, 0);
         ::DestroyWindow(m_hWnd);
         m_hWnd = nullptr;
     }
@@ -67,7 +68,7 @@ void Window::CreateAppWindow(HINSTANCE hInstance) {
     assert(m_hWnd && "Failed to create window");
 }
 
-int Window::Run(const std::function<void()>& onIdle) {
+void Window::Run(const std::function<void()>& onIdle) {
     ::ShowWindow(m_hWnd, SW_SHOW);
 
     MSG msg{};
@@ -87,8 +88,6 @@ int Window::Run(const std::function<void()>& onIdle) {
         if (onIdle)
             onIdle();
     }
-
-    return static_cast<int>(msg.wParam);
 }
 
 void Window::SetFullscreen(bool enableFullscreen) {

@@ -20,8 +20,7 @@ class Window {
     void ToggleFullscreen() { SetFullscreen(!m_Fullscreen); }
 
     /// Runs the message loop. Calls onIdle each iteration (between WM_PAINT and next message).
-    /// Returns the wParam from WM_QUIT.
-    [[nodiscard]] int Run(const std::function<void()>& onIdle);
+    void Run(const std::function<void()>& onIdle);
 
     /// Optional callback for application-level handling of window messages.
     /// Return 0 if the message was handled, non-zero to pass to default processing.
