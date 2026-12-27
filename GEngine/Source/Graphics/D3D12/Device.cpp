@@ -54,12 +54,10 @@ ComPtr<IDXGIAdapter4> Device::GetAdapter(IDXGIFactory6* dxgiFactory, bool useWar
 }
 
 Device::Device(const DeviceDesc& desc)
-    : m_DebugOptions(EnableDeviceDebugFeatures(desc.Debug)),
-      m_DxgiFactory(CreateDXGIFactory(m_DebugOptions.DebugLayer)) {
+    : m_Debug(desc.Debug), m_DxgiFactory(CreateDXGIFactory(m_Debug.IsDebugLayerEnabled())) {
     ComPtr<IDXGIAdapter4> adapter = GetAdapter(m_DxgiFactory.Get(), desc.UseWARP);
     ThrowIfFailed(D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_12_1, IID_PPV_ARGS(&m_Device)));
-    ConfigureDeviceDebugMessages(m_Device.Get(), m_DebugOptions);
-    GE_CORE_INFO("D3D12 debug features: {}", ToString(m_DebugOptions));
+    m_Debug.EnableBreakOnError(m_Device.Get());
 
     m_RtvDescriptorHeap = DescriptorHeap(*this, {D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 128, D3D12_DESCRIPTOR_HEAP_FLAG_NONE});
     m_DsvDescriptorHeap = DescriptorHeap(*this, {D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 32, D3D12_DESCRIPTOR_HEAP_FLAG_NONE});
@@ -68,12 +66,7 @@ Device::Device(const DeviceDesc& desc)
 }
 
 Device::~Device() {
-    m_RtvDescriptorHeap = DescriptorHeap{};
-    m_DsvDescriptorHeap = DescriptorHeap{};
-    m_ShaderResourceDescriptorHeap = DescriptorHeap{};
-    m_Device.Reset();
-    m_DxgiFactory.Reset();
-    ReportLiveObjects(m_DebugOptions);
+    LogDebugMessages();
 }
 
 bool Device::IsDeviceRemoved() const noexcept {

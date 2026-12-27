@@ -716,6 +716,7 @@ void Renderer::Render(const Scene& scene, AssetManager& assetManager, UI::Overla
     m_CommandQueue.ExecuteCommandLists(ppCommandLists);
 
     ThrowIfFailed(m_SwapChain.Present());
+    m_Device.LogDebugMessages();
 
     frame.FenceValue = m_Fence.Signal(m_CommandQueue.GetHandle());
     ++m_FrameIndex;

@@ -4,6 +4,14 @@
 
 namespace GEngine {
 
+enum class LogLevel {
+    Debug = spdlog::level::debug,
+    Info = spdlog::level::info,
+    Warning = spdlog::level::warn,
+    Error = spdlog::level::err,
+    Critical = spdlog::level::critical,
+};
+
 class Log {
   public:
     using Logger = spdlog::logger;
@@ -20,6 +28,8 @@ class Log {
 
 } // namespace GEngine
 
+#define GE_CORE_LOG(logLevel, ...)                                                                                     \
+    ::GEngine::Log::GetCoreLogger().log(static_cast<::spdlog::level::level_enum>(logLevel), __VA_ARGS__)
 #define GE_CORE_DEBUG(...) ::GEngine::Log::GetCoreLogger().debug(__VA_ARGS__)
 #define GE_CORE_INFO(...) ::GEngine::Log::GetCoreLogger().info(__VA_ARGS__)
 #define GE_CORE_WARN(...) ::GEngine::Log::GetCoreLogger().warn(__VA_ARGS__)

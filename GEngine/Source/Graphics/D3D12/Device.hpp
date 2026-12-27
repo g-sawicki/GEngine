@@ -29,12 +29,13 @@ class Device {
     [[nodiscard]] bool IsDeviceRemoved() const noexcept;
 
     void SetDescriptorHeaps(CommandList& commandList);
+    void LogDebugMessages() const { m_Debug.LogMessages(); }
 
   private:
     static Microsoft::WRL::ComPtr<IDXGIFactory6> CreateDXGIFactory(bool debug);
     static Microsoft::WRL::ComPtr<IDXGIAdapter4> GetAdapter(IDXGIFactory6* dxgiFactory, bool useWarp);
 
-    DeviceDebugOptions m_DebugOptions{};
+    DeviceDebug m_Debug;
     Microsoft::WRL::ComPtr<IDXGIFactory6> m_DxgiFactory;
     Microsoft::WRL::ComPtr<ID3D12Device8> m_Device;
 
