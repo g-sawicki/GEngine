@@ -35,12 +35,8 @@ namespace {
 Texture::Texture(Texture&& other) noexcept
     : m_Resource(std::move(other.m_Resource)), m_Desc(std::exchange(other.m_Desc, {})),
       m_RtvIndices(std::move(other.m_RtvIndices)), m_DsvIndices(std::move(other.m_DsvIndices)),
-      m_SrvIndex(std::exchange(other.m_SrvIndex, INVALID_BINDLESS_INDEX)),
-      m_UavIndex(std::exchange(other.m_UavIndex, INVALID_BINDLESS_INDEX)),
-      m_Device(std::exchange(other.m_Device, nullptr)) {
-    other.m_RtvIndices.clear();
-    other.m_DsvIndices.clear();
-}
+      m_UavIndices(std::move(other.m_UavIndices)), m_SrvIndex(std::exchange(other.m_SrvIndex, INVALID_BINDLESS_INDEX)),
+      m_Device(std::exchange(other.m_Device, nullptr)) {}
 
 Texture& Texture::operator=(Texture&& other) noexcept {
     if (this != &other) {
@@ -49,11 +45,9 @@ Texture& Texture::operator=(Texture&& other) noexcept {
         m_Desc = std::exchange(other.m_Desc, {});
         m_RtvIndices = std::move(other.m_RtvIndices);
         m_DsvIndices = std::move(other.m_DsvIndices);
+        m_UavIndices = std::move(other.m_UavIndices);
         m_SrvIndex = std::exchange(other.m_SrvIndex, INVALID_BINDLESS_INDEX);
-        m_UavIndex = std::exchange(other.m_UavIndex, INVALID_BINDLESS_INDEX);
         m_Device = std::exchange(other.m_Device, nullptr);
-        other.m_RtvIndices.clear();
-        other.m_DsvIndices.clear();
     }
     return *this;
 }
@@ -131,7 +125,7 @@ void Texture::Create(Device& device, const TextureDesc& desc) {
     m_Device = &device;
 
     CreateShaderResourceView();
-    CreateUnorderedAccessView();
+    CreateUnorderedAccessViews();
     CreateRenderTargetViews();
     CreateDepthStencilViews();
 }
@@ -168,7 +162,7 @@ void Texture::CreateShaderResourceView() {
     m_Device->Get()->CreateShaderResourceView(m_Resource.Get(), &srvDesc, handle);
 }
 
-void Texture::CreateUnorderedAccessView() {
+void Texture::CreateUnorderedAccessViews() {
     if (!HasUsage(m_Desc.Usage, TextureUsage::UnorderedAccess))
         return;
 
@@ -184,9 +178,16 @@ void Texture::CreateUnorderedAccessView() {
     }
 
     auto& descriptorHeap = m_Device->GetShaderResourceDescriptorHeap();
-    m_UavIndex = descriptorHeap.Allocate();
-    const D3D12_CPU_DESCRIPTOR_HANDLE handle = descriptorHeap.GetCpuHandle(m_UavIndex);
-    m_Device->Get()->CreateUnorderedAccessView(m_Resource.Get(), nullptr, &uavDesc, handle);
+    for (uint16_t mip{}; mip < m_Desc.MipCount; ++mip) {
+        if (m_Desc.DepthOrArraySize > 1)
+            uavDesc.Texture2DArray.MipSlice = mip;
+        else
+            uavDesc.Texture2D.MipSlice = mip;
+        uint32_t uavIndex = descriptorHeap.Allocate();
+        m_UavIndices.push_back(uavIndex);
+        const D3D12_CPU_DESCRIPTOR_HANDLE handle = descriptorHeap.GetCpuHandle(uavIndex);
+        m_Device->Get()->CreateUnorderedAccessView(m_Resource.Get(), nullptr, &uavDesc, handle);
+    }
 }
 
 void Texture::CreateRenderTargetViews() {
@@ -247,8 +248,6 @@ void Texture::Reset() noexcept {
     ReleaseDescriptors();
     m_Resource.Reset();
     m_Desc = {};
-    m_RtvIndices.clear();
-    m_DsvIndices.clear();
 }
 
 void Texture::ReleaseDescriptors() noexcept {
@@ -266,13 +265,13 @@ void Texture::ReleaseDescriptors() noexcept {
         auto& shaderResourceDescriptorHeap = m_Device->GetShaderResourceDescriptorHeap();
         if (m_SrvIndex != INVALID_BINDLESS_INDEX)
             shaderResourceDescriptorHeap.Deallocate(m_SrvIndex);
-        if (m_UavIndex != INVALID_BINDLESS_INDEX)
-            shaderResourceDescriptorHeap.Deallocate(m_UavIndex);
+        for (const uint32_t index : m_UavIndices)
+            shaderResourceDescriptorHeap.Deallocate(index);
     }
     m_RtvIndices.clear();
     m_DsvIndices.clear();
+    m_UavIndices.clear();
     m_SrvIndex = INVALID_BINDLESS_INDEX;
-    m_UavIndex = INVALID_BINDLESS_INDEX;
     m_Device = nullptr;
 }
 

@@ -81,11 +81,11 @@ class Texture {
         return m_Device->GetDsvDescriptorHeap().GetCpuHandle(m_DsvIndices.at(arraySlice));
     }
     [[nodiscard]] uint32_t GetSrvIndex() const noexcept { return m_SrvIndex; }
-    [[nodiscard]] uint32_t GetUavIndex() const noexcept { return m_UavIndex; }
+    [[nodiscard]] uint32_t GetUavIndex(uint16_t mip = 0) const { return m_UavIndices.at(mip); }
 
   private:
     void CreateShaderResourceView();
-    void CreateUnorderedAccessView();
+    void CreateUnorderedAccessViews();
     void CreateRenderTargetViews();
     void CreateDepthStencilViews();
     void ReleaseDescriptors() noexcept;
@@ -95,8 +95,8 @@ class Texture {
 
     std::vector<uint32_t> m_RtvIndices;
     std::vector<uint32_t> m_DsvIndices;
+    std::vector<uint32_t> m_UavIndices;
     uint32_t m_SrvIndex{INVALID_BINDLESS_INDEX};
-    uint32_t m_UavIndex{INVALID_BINDLESS_INDEX};
     Device* m_Device{};
 };
 
