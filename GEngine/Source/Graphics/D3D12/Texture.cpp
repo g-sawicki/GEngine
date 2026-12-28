@@ -178,14 +178,15 @@ void Texture::CreateUnorderedAccessViews() {
     }
 
     auto& descriptorHeap = m_Device->GetShaderResourceDescriptorHeap();
+    m_UavIndices.reserve(m_Desc.MipCount);
     for (uint16_t mip{}; mip < m_Desc.MipCount; ++mip) {
         if (m_Desc.DepthOrArraySize > 1)
             uavDesc.Texture2DArray.MipSlice = mip;
         else
             uavDesc.Texture2D.MipSlice = mip;
-        uint32_t uavIndex = descriptorHeap.Allocate();
-        m_UavIndices.push_back(uavIndex);
-        const D3D12_CPU_DESCRIPTOR_HANDLE handle = descriptorHeap.GetCpuHandle(uavIndex);
+        const uint32_t index = descriptorHeap.Allocate();
+        m_UavIndices.push_back(index);
+        const D3D12_CPU_DESCRIPTOR_HANDLE handle = descriptorHeap.GetCpuHandle(index);
         m_Device->Get()->CreateUnorderedAccessView(m_Resource.Get(), nullptr, &uavDesc, handle);
     }
 }
@@ -198,7 +199,7 @@ void Texture::CreateRenderTargetViews() {
 
     const TextureFormatInfo formatInfo = GetTextureFormatInfo(m_Desc.Format);
     auto& rtvDescriptorHeap = m_Device->GetRtvDescriptorHeap();
-    m_RtvIndices.resize(m_Desc.DepthOrArraySize, INVALID_BINDLESS_INDEX);
+    m_RtvIndices.reserve(m_Desc.DepthOrArraySize);
 
     D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{
         .Format = formatInfo.RenderTarget,
@@ -212,7 +213,7 @@ void Texture::CreateRenderTargetViews() {
         else
             rtvDesc.Texture2D = {.MipSlice = 0, .PlaneSlice = 0};
         const uint32_t index = rtvDescriptorHeap.Allocate();
-        m_RtvIndices[slice] = index;
+        m_RtvIndices.push_back(index);
         const D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = rtvDescriptorHeap.GetCpuHandle(index);
         m_Device->Get()->CreateRenderTargetView(m_Resource.Get(), &rtvDesc, rtvHandle);
     }
@@ -224,7 +225,7 @@ void Texture::CreateDepthStencilViews() {
 
     const TextureFormatInfo formatInfo = GetTextureFormatInfo(m_Desc.Format);
     auto& descriptorHeap = m_Device->GetDsvDescriptorHeap();
-    m_DsvIndices.resize(m_Desc.DepthOrArraySize, INVALID_BINDLESS_INDEX);
+    m_DsvIndices.reserve(m_Desc.DepthOrArraySize);
 
     D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc{
         .Format = formatInfo.DepthStencil,
@@ -238,7 +239,7 @@ void Texture::CreateDepthStencilViews() {
         else
             dsvDesc.Texture2D = {.MipSlice = 0};
         const uint32_t index = descriptorHeap.Allocate();
-        m_DsvIndices[slice] = index;
+        m_DsvIndices.push_back(index);
         const D3D12_CPU_DESCRIPTOR_HANDLE handle = descriptorHeap.GetCpuHandle(index);
         m_Device->Get()->CreateDepthStencilView(m_Resource.Get(), &dsvDesc, handle);
     }
@@ -254,13 +255,11 @@ void Texture::ReleaseDescriptors() noexcept {
     if (m_Device != nullptr) {
         auto& rtvDescriptorHeap = m_Device->GetRtvDescriptorHeap();
         for (const uint32_t index : m_RtvIndices)
-            if (index != INVALID_BINDLESS_INDEX)
-                rtvDescriptorHeap.Deallocate(index);
+            rtvDescriptorHeap.Deallocate(index);
 
         auto& dsvDescriptorHeap = m_Device->GetDsvDescriptorHeap();
         for (const uint32_t index : m_DsvIndices)
-            if (index != INVALID_BINDLESS_INDEX)
-                dsvDescriptorHeap.Deallocate(index);
+            dsvDescriptorHeap.Deallocate(index);
 
         auto& shaderResourceDescriptorHeap = m_Device->GetShaderResourceDescriptorHeap();
         if (m_SrvIndex != INVALID_BINDLESS_INDEX)
