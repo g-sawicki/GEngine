@@ -5,6 +5,8 @@
 #include "Interop/Light.h"
 #include "math.hlsli"
 
+static const float kMinRoughness = 0.045f;
+
 struct Material {
     float3 albedo;
     float roughness;
@@ -102,14 +104,15 @@ struct CookTorranceResult {
 CookTorranceResult CookTorranceBRDF(float3 lightDir, float3 viewDir, float3 normal, Material material) {
     float3 L = -lightDir;
     float3 halfDir = normalize(viewDir + L);
-    float k = kDirect(material.roughness);
+    float roughness = max(material.roughness, kMinRoughness);
+    float k = kDirect(roughness);
     float3 F0 = ComputeF0(material);
 
     float NdotL = saturate(dot(normal, L));
     float NdotV = saturate(dot(normal, viewDir));
     float cosTheta = saturate(dot(viewDir, halfDir));
 
-    float D = DistributionTrowbridgeReitzGGX(normal, halfDir, material.roughness);
+    float D = DistributionTrowbridgeReitzGGX(normal, halfDir, roughness);
     float3 F = FresnelSchlick(cosTheta, F0, 1.0f);
     float G = GeometrySmith(normal, viewDir, L, k);
     float divisor = 4.0f * NdotL * NdotV + 0.0001f;
