@@ -66,11 +66,6 @@ void Application::Run() {
         OnBuildUI();
         UI::BuildRendererSettingsWindow(m_Renderer.GetSettings());
         Render();
-
-        // Check for device removal after present
-        if (m_Renderer.IsDeviceRemoved()) {
-            m_Window.Quit();
-        }
     });
 }
 

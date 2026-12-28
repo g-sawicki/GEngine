@@ -711,7 +711,7 @@ void Renderer::Render(const Scene& scene, AssetManager& assetManager, UI::Overla
     ID3D12CommandList* const ppCommandLists[]{frame.GraphicsCommandList.GetHandle()};
     m_CommandQueue.ExecuteCommandLists(ppCommandLists);
 
-    ThrowIfFailed(m_SwapChain.Present());
+    m_SwapChain.Present();
     m_Device.LogDebugMessages();
 
     frame.FenceValue = m_Fence.Signal(m_CommandQueue.GetHandle());

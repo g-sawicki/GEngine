@@ -29,7 +29,7 @@ class SwapChain {
     void SetVSync(bool enabled) noexcept { m_VSync = enabled; }
     [[nodiscard]] bool IsVSyncEnabled() const noexcept { return m_VSync; }
 
-    HRESULT Present() noexcept;
+    void Present();
     void OnResize(uint32_t width, uint32_t height);
 
   private:

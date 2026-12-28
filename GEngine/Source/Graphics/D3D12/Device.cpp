@@ -69,17 +69,6 @@ Device::~Device() {
     LogDebugMessages();
 }
 
-bool Device::IsDeviceRemoved() const noexcept {
-    const HRESULT hr{m_Device->GetDeviceRemovedReason()};
-    if (FAILED(hr)) {
-        wchar_t buf[64];
-        swprintf_s(buf, L"Device removed: 0x%08X\n", static_cast<unsigned>(hr));
-        ::OutputDebugStringW(buf);
-        return true;
-    }
-    return false;
-}
-
 ComPtr<ID3D12CommandAllocator> Device::CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE type) {
     ComPtr<ID3D12CommandAllocator> allocator;
     ThrowIfFailed(m_Device->CreateCommandAllocator(type, IID_PPV_ARGS(&allocator)));

@@ -88,7 +88,6 @@ class Renderer {
     void Flush();
 
     [[nodiscard]] std::unique_ptr<UI::ImGuiRendererBackend> CreateUiRendererBackend();
-    [[nodiscard]] bool IsDeviceRemoved() const noexcept { return m_Device.IsDeviceRemoved(); }
 
     [[nodiscard]] RendererSettings& GetSettings() noexcept { return m_Settings; }
     [[nodiscard]] const RendererSettings& GetSettings() const noexcept { return m_Settings; }

@@ -26,8 +26,6 @@ class Device {
     [[nodiscard]] DescriptorHeap& GetDsvDescriptorHeap() noexcept { return m_DsvDescriptorHeap; }
     [[nodiscard]] DescriptorHeap& GetShaderResourceDescriptorHeap() noexcept { return m_ShaderResourceDescriptorHeap; }
 
-    [[nodiscard]] bool IsDeviceRemoved() const noexcept;
-
     [[nodiscard]] Microsoft::WRL::ComPtr<ID3D12CommandAllocator> CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE type);
 
     void SetDescriptorHeaps(CommandList& commandList);

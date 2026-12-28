@@ -15,11 +15,8 @@ Window::Window(HINSTANCE hInstance, const std::wstring& title, uint32_t clientWi
 }
 
 Window::~Window() {
-    if (m_hWnd) {
-        ::SetWindowLongPtrW(m_hWnd, GWLP_USERDATA, 0);
-        ::DestroyWindow(m_hWnd);
-        m_hWnd = nullptr;
-    }
+    ::SetWindowLongPtrW(m_hWnd, GWLP_USERDATA, 0);
+    ::DestroyWindow(m_hWnd);
 }
 
 void Window::RegisterWindowClass(HINSTANCE hInstance) {
@@ -65,7 +62,8 @@ void Window::CreateAppWindow(HINSTANCE hInstance) {
     m_hWnd = ::CreateWindowExW(0, m_ClassName.c_str(), m_Title.c_str(), WS_OVERLAPPEDWINDOW, windowX, windowY,
                                windowWidth, windowHeight, nullptr, nullptr, hInstance, nullptr);
 
-    assert(m_hWnd && "Failed to create window");
+    if (!m_hWnd)
+        throw std::runtime_error("Failed to create the window");
 }
 
 void Window::Run(const std::function<void()>& onIdle) {

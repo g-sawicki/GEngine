@@ -70,11 +70,14 @@ void SwapChain::RetrieveBackBuffers() {
     }
 }
 
-HRESULT SwapChain::Present() noexcept {
+void SwapChain::Present() {
     // DXGI requires syncInterval == 0 for DXGI_PRESENT_ALLOW_TEARING, so tearing only applies without vsync.
     const UINT syncInterval{m_VSync || !m_TearingSupported ? 1u : 0u};
     const UINT presentFlags{!m_VSync && m_TearingSupported ? DXGI_PRESENT_ALLOW_TEARING : 0u};
-    return m_SwapChain->Present(syncInterval, presentFlags);
+    const HRESULT result{m_SwapChain->Present(syncInterval, presentFlags)};
+    if (result == DXGI_ERROR_DEVICE_REMOVED || result == DXGI_ERROR_DEVICE_RESET)
+        ThrowIfFailed(m_Device.Get()->GetDeviceRemovedReason());
+    ThrowIfFailed(result);
 }
 
 } // namespace GEngine
