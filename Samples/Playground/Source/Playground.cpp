@@ -15,7 +15,7 @@
 using namespace DirectX;
 
 Playground::Playground(Specification specification) : Application(specification) {
-    GEngine::Camera& camera = m_Scene.CreateCamera({
+    GEngine::Camera& camera = GetScene().CreateCamera({
         .FovDegrees = 70.0f,
         .AspectRatio = static_cast<float>(specification.width) / static_cast<float>(specification.height),
         .NearZ = 0.1f,
@@ -28,21 +28,24 @@ Playground::Playground(Specification specification) : Application(specification)
 void Playground::OnInit() {
     GE_SCOPED_TIMER("Playground initialized successfully");
 
+    GEngine::Scene& scene = GetScene();
+    GEngine::AssetManager& assetManager = GetAssetManager();
+
     XMFLOAT3 lightDirection;
     XMStoreFloat3(&lightDirection, XMVector3Normalize(XMVectorSet(1.0f, -4.0f, 2.0f, 0.0f)));
-    m_Scene.SetDirectionalLight({
+    scene.SetDirectionalLight({
         .Direction = lightDirection,
         .Intensity = 16.0f,
         .Color = {1.0f, 1.0f, 1.0f},
     });
 
-    m_Scene.AddPointLight({
+    scene.AddPointLight({
         .Position = {10.0f, 7.0f, 20.0f},
         .Intensity = 50.0f,
         .Color = {1.0f, 0.6f, 0.3f},
     });
 
-    m_Scene.AddSpotLight({
+    scene.AddSpotLight({
         .Position = {30.0f, 7.0f, 20.0f},
         .Intensity = 10.0f,
         .Direction = {0.0f, -1.0f, 0.0f},
@@ -54,8 +57,6 @@ void Playground::OnInit() {
     const std::filesystem::path containerTexturePath{"Assets\\Textures\\Container\\container2.png"};
     const GEngine::Material containerMaterial{.BaseColorTextureIndex = 0};
     const GEngine::TextureSource containerTexture{.Data = containerTexturePath, .IsSRGB = true};
-
-    GEngine::AssetManager& assetManager = m_AssetManager;
 
     const GEngine::ModelHandle cubeModel = assetManager.AddModel(GEngine::Model{
         .Meshes = {GEngine::MeshFactory::Cube()},
@@ -69,10 +70,10 @@ void Playground::OnInit() {
     });
 
     const GEngine::ModelHandle porscheModel =
-        m_AssetManager.LoadModel("Assets\\Models\\1975_porsche_911_930_turbo\\scene.gltf");
-    const GEngine::ModelHandle sponzaModel = m_AssetManager.LoadModel("Assets\\Models\\Sponza\\glTF\\Sponza.gltf");
+        assetManager.LoadModel("Assets\\Models\\1975_porsche_911_930_turbo\\scene.gltf");
+    const GEngine::ModelHandle sponzaModel = assetManager.LoadModel("Assets\\Models\\Sponza\\glTF\\Sponza.gltf");
 
-    auto& ecs = m_Scene.GetEntityRegistry();
+    auto& ecs = scene.GetEntityRegistry();
 
     // Cubes at random positions
     using RNG = GEngine::MersenneTwister;
@@ -103,7 +104,7 @@ void Playground::OnInit() {
     ecs.AddComponent<GEngine::Transform>(sponza, GEngine::Transform{.Position = {20.0f, 5.0f, 20.0f}});
     ecs.AddComponent<GEngine::ModelComponent>(sponza, GEngine::ModelComponent{.Model = sponzaModel});
 
-    m_Scene.SetSkybox(GEngine::Skybox{.Path = "Assets\\Textures\\Skybox\\citrus_orchard_road_puresky_4k.hdr"});
+    scene.SetSkybox(GEngine::Skybox{.Path = "Assets\\Textures\\Skybox\\citrus_orchard_road_puresky_4k.hdr"});
 }
 
 void Playground::OnUpdate(float deltaTime) {

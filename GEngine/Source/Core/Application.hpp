@@ -28,6 +28,10 @@ class Application {
     virtual void OnUpdate(float deltaTime) = 0;
     virtual void OnBuildUI();
 
+    [[nodiscard]] Renderer& GetRenderer() noexcept { return *m_Renderer; }
+    [[nodiscard]] Scene& GetScene() noexcept { return m_Scene; }
+    [[nodiscard]] AssetManager& GetAssetManager() noexcept { return m_AssetManager; }
+
     [[nodiscard]] bool WantsUiMouseCapture() const noexcept;
     [[nodiscard]] bool WantsUiKeyboardCapture() const noexcept;
 
@@ -38,17 +42,12 @@ class Application {
     void HandleResize(uint32_t width, uint32_t height);
     LRESULT HandleMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
 
-    std::unique_ptr<Window> m_Window;
-
-  protected:
-    AssetManager m_AssetManager{};
-    std::unique_ptr<Renderer> m_Renderer{};
-    Scene m_Scene{};
-
-  private:
-    std::unique_ptr<UI::Overlay> m_UiOverlay;
-
     Specification m_Specification{};
+    AssetManager m_AssetManager{};
+    Scene m_Scene{};
+    std::unique_ptr<Window> m_Window;
+    std::unique_ptr<Renderer> m_Renderer;
+    std::unique_ptr<UI::Overlay> m_UiOverlay;
 
     // Timing
     uint64_t m_FrameCounter{};
