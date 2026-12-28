@@ -8,6 +8,5 @@ __declspec(dllexport) extern const char* D3D12SDKPath = ".\\D3D12\\";
 }
 
 int main() {
-    Playground app{{.width = 1280, .height = 720, .title = L"Playground"}};
-    return app.Run();
+    return GEngine::RunApplication<Playground>({.width = 1280, .height = 720, .title = L"Playground"});
 }

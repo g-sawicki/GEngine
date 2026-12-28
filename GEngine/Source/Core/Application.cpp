@@ -9,61 +9,42 @@
 
 namespace GEngine {
 
-Application::Application(const Specification& specification) : m_Specification(specification) {}
+namespace {
 
-Application::~Application() {
-    try {
-        if (m_Renderer)
-            m_Renderer->Flush();
-    } catch (const std::exception& error) {
-        GE_CORE_ERROR("{}", error.what());
-    }
-}
-
-int Application::Run() {
-    Log::Init();
-
-    try {
-        Initialize();
-        RunMainLoop();
-        return EXIT_SUCCESS;
-    } catch (const std::exception& error) {
-        GE_CORE_ERROR("{}", error.what());
-        return EXIT_FAILURE;
-    }
-}
-
-void Application::Initialize() {
-    const HINSTANCE hInstance{::GetModuleHandle(nullptr)};
-
+DeviceDesc ParseDeviceDesc() {
     DeviceDesc deviceDesc{};
     std::vector<CommandLine::Argument> args{
         {&deviceDesc.UseWARP, L"--warp"},
     };
     AppendDeviceDebugArguments(deviceDesc.Debug, args);
     CommandLine::Parse(args);
-
-    // Create the window.
-    m_Window =
-        std::make_unique<Window>(hInstance, m_Specification.title, m_Specification.width, m_Specification.height);
-
-    // Set up callbacks.
-    m_Window->SetMessageCallback(
-        [this](HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) { return HandleMessage(hwnd, msg, wp, lp); });
-    m_Window->SetResizeCallback([this](uint32_t width, uint32_t height) { HandleResize(width, height); });
-
-    m_Renderer = std::make_unique<Renderer>(m_Window->GetHandle(), m_Window->GetClientWidth(),
-                                            m_Window->GetClientHeight(), deviceDesc);
-    auto platformBackend = std::make_unique<UI::ImGuiWin32PlatformBackend>(m_Window->GetHandle());
-    auto rendererBackend = m_Renderer->CreateUiRendererBackend();
-    m_UiOverlay = std::make_unique<UI::ImGuiLayer>(std::move(platformBackend), std::move(rendererBackend));
-
-    OnInit();
+    return deviceDesc;
 }
 
-void Application::RunMainLoop() {
+} // namespace
+
+Application::Application(const Specification& specification)
+    : m_Window(::GetModuleHandle(nullptr), specification.title, specification.width, specification.height),
+      m_Renderer(m_Window.GetHandle(), m_Window.GetClientWidth(), m_Window.GetClientHeight(), ParseDeviceDesc()),
+      m_UiOverlay(
+          std::make_unique<UI::ImGuiLayer>(std::make_unique<UI::ImGuiWin32PlatformBackend>(m_Window.GetHandle()),
+                                           m_Renderer.CreateUiRendererBackend())) {
+    m_Window.SetMessageCallback(
+        [this](HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) { return HandleMessage(hwnd, msg, wp, lp); });
+    m_Window.SetResizeCallback([this](uint32_t width, uint32_t height) { HandleResize(width, height); });
+}
+
+Application::~Application() {
+    try {
+        m_Renderer.Flush();
+    } catch (const std::exception& error) {
+        GE_CORE_ERROR("{}", error.what());
+    }
+}
+
+void Application::Run() {
     GE_CORE_INFO("Running the application.");
-    m_Window->Run([this]() {
+    m_Window.Run([this]() {
         // Delta time
         auto now{std::chrono::high_resolution_clock::now()};
         float deltaTime{std::min(std::chrono::duration<float>(now - m_PrevTime).count(), 0.25f)};
@@ -83,54 +64,48 @@ void Application::RunMainLoop() {
         m_UiOverlay->BeginFrame();
         OnUpdate(deltaTime);
         OnBuildUI();
-        UI::BuildRendererSettingsWindow(m_Renderer->GetSettings());
+        UI::BuildRendererSettingsWindow(m_Renderer.GetSettings());
         Render();
 
         // Check for device removal after present
-        if (m_Renderer->IsDeviceRemoved()) {
-            m_Window->Quit();
+        if (m_Renderer.IsDeviceRemoved()) {
+            m_Window.Quit();
         }
     });
 }
 
-void Application::OnInit() {}
-
 void Application::OnBuildUI() {}
 
 bool Application::WantsUiMouseCapture() const noexcept {
-    return m_UiOverlay && m_UiOverlay->WantsMouseCapture();
+    return m_UiOverlay->WantsMouseCapture();
 }
 
 bool Application::WantsUiKeyboardCapture() const noexcept {
-    return m_UiOverlay && m_UiOverlay->WantsKeyboardCapture();
+    return m_UiOverlay->WantsKeyboardCapture();
 }
 
 void Application::HandleResize(uint32_t width, uint32_t height) {
-    m_Renderer->OnResize(width, height);
+    m_Renderer.OnResize(width, height);
 
     const float aspectRatio = static_cast<float>(std::max(1u, width)) / static_cast<float>(std::max(1u, height));
     m_Scene.GetActiveCamera().SetAspectRatio(aspectRatio);
 }
 
 void Application::Render() {
-    m_Renderer->Render(m_Scene, m_AssetManager, m_UiOverlay.get());
+    m_Renderer.Render(m_Scene, m_AssetManager, m_UiOverlay.get());
 }
 
-LRESULT Application::HandleMessage([[maybe_unused]] HWND hwnd, UINT message, WPARAM wParam,
-                                   [[maybe_unused]] LPARAM lParam) {
-    if (m_UiOverlay) {
-        const UI::WindowMessage windowMessage{hwnd, message, static_cast<uintptr_t>(wParam),
-                                              static_cast<intptr_t>(lParam)};
-        if (m_UiOverlay->HandleMessage(windowMessage))
-            return 0;
-    }
+LRESULT Application::HandleMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    const UI::WindowMessage windowMessage{hwnd, message, static_cast<uintptr_t>(wParam), static_cast<intptr_t>(lParam)};
+    if (m_UiOverlay->HandleMessage(windowMessage))
+        return 0;
 
     switch (message) {
     case WM_SYSKEYDOWN:
     case WM_KEYDOWN: {
         const bool alt{(::GetAsyncKeyState(VK_MENU) & 0x8000) != 0};
         if (wParam == VK_F11 || (wParam == VK_RETURN && alt)) {
-            m_Window->ToggleFullscreen();
+            m_Window.ToggleFullscreen();
             return 0;
         }
 
@@ -139,10 +114,10 @@ LRESULT Application::HandleMessage([[maybe_unused]] HWND hwnd, UINT message, WPA
 
         switch (wParam) {
         case 'V':
-            m_Renderer->SetVSync(!m_Renderer->IsVSyncEnabled());
+            m_Renderer.SetVSync(!m_Renderer.IsVSyncEnabled());
             return 0;
         case VK_ESCAPE:
-            m_Window->Quit();
+            m_Window.Quit();
             return 0;
         case VK_RBUTTON:
             return 0;

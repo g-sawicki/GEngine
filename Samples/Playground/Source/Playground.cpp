@@ -14,22 +14,19 @@
 
 using namespace DirectX;
 
-Playground::Playground(Specification specification) : Application(specification) {
-    GEngine::Camera& camera = GetScene().CreateCamera({
+Playground::Playground(const Specification& specification) : Application(specification) {
+    GE_SCOPED_TIMER("Playground initialized successfully");
+
+    GEngine::Scene& scene = GetScene();
+    GEngine::AssetManager& assetManager = GetAssetManager();
+
+    GEngine::Camera& camera = scene.CreateCamera({
         .FovDegrees = 70.0f,
         .AspectRatio = static_cast<float>(specification.width) / static_cast<float>(specification.height),
         .NearZ = 0.1f,
         .FarZ = 1000.0f,
     });
     camera.SetPosition({20.0f, 6.0f, 20.0f});
-    m_CameraController = GEngine::CameraController(&camera);
-}
-
-void Playground::OnInit() {
-    GE_SCOPED_TIMER("Playground initialized successfully");
-
-    GEngine::Scene& scene = GetScene();
-    GEngine::AssetManager& assetManager = GetAssetManager();
 
     XMFLOAT3 lightDirection;
     XMStoreFloat3(&lightDirection, XMVector3Normalize(XMVectorSet(1.0f, -4.0f, 2.0f, 0.0f)));
@@ -149,5 +146,5 @@ void Playground::UpdateCamera(float deltaTime) {
         }
     }
 
-    m_CameraController.Update(deltaTime, input);
+    m_CameraController.Update(GetScene().GetActiveCamera(), deltaTime, input);
 }

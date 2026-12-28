@@ -5,9 +5,8 @@
 
 class Playground final : public GEngine::Application {
   public:
-    explicit Playground(Specification specification);
+    explicit Playground(const Specification& specification);
 
-    void OnInit() override;
     void OnUpdate(float deltaTime) override;
 
   private:

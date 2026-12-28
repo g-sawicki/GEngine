@@ -17,11 +17,8 @@ struct CameraInput {
 
 class CameraController {
   public:
-    CameraController() = default;
-    explicit CameraController(Camera* camera) noexcept : m_Camera(camera) {}
-
     /// Call each frame with the accumulated input for this frame.
-    void Update(float deltaTime, const CameraInput& input);
+    void Update(Camera& camera, float deltaTime, const CameraInput& input);
 
     [[nodiscard]] float GetMoveSpeed() const noexcept { return m_MoveSpeed; }
     [[nodiscard]] float GetMouseSensitivity() const noexcept { return m_MouseSensitivity; }
@@ -29,7 +26,6 @@ class CameraController {
     void SetMouseSensitivity(float sensitivity) noexcept { m_MouseSensitivity = sensitivity; }
 
   private:
-    Camera* m_Camera{};
     float m_MoveSpeed{5.0f};
     float m_MouseSensitivity{0.002f};
 };
