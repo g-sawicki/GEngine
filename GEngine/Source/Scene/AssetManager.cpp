@@ -25,12 +25,11 @@ namespace {
             return std::nullopt;
 
         std::expected<Image, std::string> image = DecodeImage(source);
-        if (image) {
-            textureMips.push_back(GenerateMips(std::move(*image)));
-        } else {
-            GE_CORE_WARN("{}", image.error());
-            textureMips.emplace_back();
+        if (!image) {
+            GE_CORE_ERROR("Failed to load model texture: {}", image.error());
+            return std::nullopt;
         }
+        textureMips.push_back(GenerateMips(std::move(*image)));
     }
     return LoadedModel{.Model = std::move(model), .TextureMips = std::move(textureMips)};
 }
@@ -63,7 +62,7 @@ AssetManager::~AssetManager() {
             ModelLoader modelLoader(path);
             std::expected<Model, std::string> result = modelLoader.Load();
             if (!result.has_value()) {
-                GE_CORE_WARN("Failed to load model {}: {}", path.string(), result.error());
+                GE_CORE_ERROR("Failed to load model {}: {}", path.string(), result.error());
                 return std::nullopt;
             }
             const float importMs = importTimer.Elapsed<std::milli>();

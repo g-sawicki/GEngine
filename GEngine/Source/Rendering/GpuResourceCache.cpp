@@ -54,9 +54,6 @@ std::shared_ptr<Texture> GpuResourceCache::GetOrCreateTexture(const TextureSourc
             return it->second;
     }
 
-    if (mips.empty())
-        return {};
-
     std::shared_ptr<Texture> texture = CreateTexture(mips);
     if (!dedupKey.empty())
         m_Textures[dedupKey] = texture;
@@ -102,8 +99,7 @@ void GpuResourceCache::StageModel(const LoadedModel& loadedModel, const uint32_t
         if (textureIndex < 0)
             return fallback.GetSrvIndex();
         assert(static_cast<size_t>(textureIndex) < gpuModel.Textures.size());
-        const std::shared_ptr<Texture>& texture = gpuModel.Textures[textureIndex];
-        return texture ? texture->GetSrvIndex() : fallback.GetSrvIndex();
+        return gpuModel.Textures[textureIndex]->GetSrvIndex();
     };
 
     if (model.Materials.size() > kMaxMaterials - m_Materials.size())

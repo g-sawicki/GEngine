@@ -21,6 +21,11 @@ namespace {
     return cutoff;
 }
 
+[[nodiscard]] bool IsSpecularGlossiness(const aiMaterial& material) {
+    float glossiness{};
+    return material.Get(AI_MATKEY_GLOSSINESS_FACTOR, glossiness) == AI_SUCCESS;
+}
+
 } // namespace
 
 ModelLoader::ModelLoader(const std::filesystem::path& filepath)
@@ -36,6 +41,12 @@ std::expected<Model, std::string> ModelLoader::Load() {
                                                           aiProcess_CalcTangentSpace | aiProcess_GenSmoothNormals);
     if (m_Scene == nullptr)
         return std::unexpected(std::string(importer.GetErrorString()));
+
+    for (const aiMaterial* material : std::span(m_Scene->mMaterials, m_Scene->mNumMaterials)) {
+        if (IsSpecularGlossiness(*material))
+            return std::unexpected(
+                std::format("Material '{}' uses unsupported specular-glossiness", material->GetName().C_Str()));
+    }
 
     ProcessNode(m_Scene->mRootNode, aiMatrix4x4{});
 
