@@ -25,7 +25,7 @@ struct SceneInfo {
     uint32_t irradianceIndex;
     uint32_t instanceDataIndex;
     uint32_t instanceDataOffset;
-    uint32_t pad4;
+    uint32_t materialDataIndex;
     float2 jitterNDC;
     float2 pad5;
 };

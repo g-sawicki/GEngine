@@ -1,5 +1,6 @@
 #include "Interop/Common.h"
 #include "Interop/GBuffer.h"
+#include "Interop/Material.h"
 #include "math.hlsli"
 
 struct VSInput {
@@ -46,15 +47,19 @@ PSInput VSMain(VSInput input, uint instanceId : SV_InstanceID) {
 
 [shader("pixel")]
 GBufferRenderTargets PSMain(PSInput input) {
-    Texture2D<float4> albedoTexture = ResourceDescriptorHeap[constantsCB.AlbedoIndex];
-    Texture2D<float3> normalTexture = ResourceDescriptorHeap[constantsCB.NormalIndex];
-    Texture2D<float3> roughnessMetallicTexture = ResourceDescriptorHeap[constantsCB.RoughnessMetallicIndex];
+    StructuredBuffer<MaterialData> materialDataSB = ResourceDescriptorHeap[sceneInfoCB.materialDataIndex];
+    const MaterialData materialData = materialDataSB[constantsCB.MaterialIndex];
 
-    const float4 albedo = albedoTexture.Sample(texSampler, input.uv);
-    if (albedo.a < constantsCB.AlphaCutoff)
+    Texture2D<float4> albedoTexture = ResourceDescriptorHeap[materialData.AlbedoIndex];
+    Texture2D<float3> normalTexture = ResourceDescriptorHeap[materialData.NormalIndex];
+    Texture2D<float3> roughnessMetallicTexture = ResourceDescriptorHeap[materialData.RoughnessMetallicIndex];
+
+    const float4 albedo = albedoTexture.Sample(texSampler, input.uv) * materialData.BaseColorFactor;
+    if (albedo.a < materialData.AlphaCutoff)
         discard;
     const float3 normalTS = normalTexture.Sample(texSampler, input.uv) * 2.0f - 1.0f;
-    const float2 roughnessMetallic = roughnessMetallicTexture.Sample(texSampler, input.uv).gb;
+    float2 roughnessMetallic = roughnessMetallicTexture.Sample(texSampler, input.uv).gb;
+    roughnessMetallic *= float2(materialData.RoughnessFactor, materialData.MetallicFactor);
 
     const float3 N = normalize(input.normal);
     const float3 T = normalize(input.tangent - dot(input.tangent, N) * N);

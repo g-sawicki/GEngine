@@ -11,20 +11,17 @@ namespace GEngine {
 GpuResourceCache::GpuResourceCache(Device& device, UploadEngine& uploads) : m_Device(device), m_UploadEngine(uploads) {}
 
 void GpuResourceCache::EnsureDefaultTextures() {
-    if (m_DefaultAlbedo)
+    if (m_DefaultWhite)
         return;
 
     static constexpr uint8_t kWhitePixel[]{255, 255, 255, 255};
     static constexpr uint8_t kFlatNormalPixel[]{128, 128, 255, 255};
-    static constexpr uint8_t kDefaultRoughnessMetallicPixel[]{255, 255, 0, 255};
 
-    const Image albedo = Image::FromPixels(kWhitePixel, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM);
+    const Image white = Image::FromPixels(kWhitePixel, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM);
     const Image normal = Image::FromPixels(kFlatNormalPixel, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM);
-    const Image roughnessMetallic = Image::FromPixels(kDefaultRoughnessMetallicPixel, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM);
 
-    m_DefaultAlbedo = CreateTexture({&albedo, 1});
+    m_DefaultWhite = CreateTexture({&white, 1});
     m_DefaultNormal = CreateTexture({&normal, 1});
-    m_DefaultRoughnessMetallic = CreateTexture({&roughnessMetallic, 1});
 }
 
 std::shared_ptr<Texture> GpuResourceCache::CreateTexture(const std::span<const Image> mips) {
@@ -109,16 +106,29 @@ void GpuResourceCache::StageModel(const LoadedModel& loadedModel, const uint32_t
         return texture ? texture->GetSrvIndex() : fallback.GetSrvIndex();
     };
 
+    if (model.Materials.size() > kMaxMaterials - m_Materials.size())
+        throw std::length_error("Material buffer exhausted.");
+
+    const auto firstMaterial = static_cast<uint32_t>(m_Materials.size());
+    for (const Material& material : model.Materials) {
+        m_Materials.push_back({
+            .BaseColorFactor = material.BaseColorFactor,
+            .AlbedoIndex = srvIndexOr(material.BaseColorTextureIndex, *m_DefaultWhite),
+            .NormalIndex = srvIndexOr(material.NormalTextureIndex, *m_DefaultNormal),
+            .RoughnessMetallicIndex = srvIndexOr(material.RoughnessMetallic, *m_DefaultWhite),
+            .MetallicFactor = material.MetallicFactor,
+            .RoughnessFactor = material.RoughnessFactor,
+            .AlphaCutoff = material.AlphaCutoff,
+        });
+    }
+
     for (const Mesh& mesh : model.Meshes) {
         GpuMesh gpuMesh;
         gpuMesh.Geometry = StageMesh(mesh);
 
         assert(mesh.MaterialIndex < model.Materials.size());
-        const Material& material = model.Materials[mesh.MaterialIndex];
-        gpuMesh.Material.AlbedoIndex = srvIndexOr(material.BaseColorTextureIndex, *m_DefaultAlbedo);
-        gpuMesh.Material.NormalIndex = srvIndexOr(material.NormalTextureIndex, *m_DefaultNormal);
-        gpuMesh.Material.RoughnessMetallicIndex = srvIndexOr(material.RoughnessMetallic, *m_DefaultRoughnessMetallic);
-        gpuMesh.Material.AlphaCutoff = material.AlphaCutoff;
+        gpuMesh.MaterialIndex = firstMaterial + mesh.MaterialIndex;
+        gpuMesh.AlphaTested = model.Materials[mesh.MaterialIndex].AlphaCutoff > 0.0f;
 
         gpuModel.Meshes.push_back(std::move(gpuMesh));
     }

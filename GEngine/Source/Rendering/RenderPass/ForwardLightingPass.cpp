@@ -121,11 +121,8 @@ void ForwardLightingPass::OnRender(CommandList& commandList, const Texture& colo
         .ShadowIndex = shadowMapTexture.GetSrvIndex(),
     };
     for (const MeshBatch& batch : batches) {
-        constants.AlbedoIndex = batch.Material.AlbedoIndex;
-        constants.NormalIndex = batch.Material.NormalIndex;
-        constants.RoughnessMetallicIndex = batch.Material.RoughnessMetallicIndex;
+        constants.MaterialIndex = batch.MaterialIndex;
         constants.InstanceDataStart = batch.InstanceStart;
-        constants.AlphaCutoff = batch.Material.AlphaCutoff;
         cmdList->SetGraphicsRoot32BitConstants(0, RootConstantCount<ForwardLightingConstants>, &constants, 0);
 
         DrawMesh(commandList, *batch.Mesh, batch.InstanceCount);

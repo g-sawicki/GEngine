@@ -111,10 +111,23 @@ int32_t ModelLoader::ProcessMaterial(const aiMaterial* material) {
         return it->second;
 
     int32_t materialIndex = static_cast<int32_t>(m_Model.Materials.size());
-    m_Model.Materials.emplace_back(ProcessTexture(material, aiTextureType_BASE_COLOR, /*isSRGB*/ true),
-                                   ProcessTexture(material, aiTextureType_NORMALS, /*isSRGB*/ false),
-                                   ProcessTexture(material, aiTextureType_GLTF_METALLIC_ROUGHNESS, /*isSRGB*/ false),
-                                   GetAlphaCutoff(*material));
+
+    aiColor4D baseColor(1.0f, 1.0f, 1.0f, 1.0f);
+    material->Get(AI_MATKEY_BASE_COLOR, baseColor);
+    float metallicFactor{};
+    material->Get(AI_MATKEY_METALLIC_FACTOR, metallicFactor);
+    float roughnessFactor{1.0f};
+    material->Get(AI_MATKEY_ROUGHNESS_FACTOR, roughnessFactor);
+
+    m_Model.Materials.push_back({
+        .BaseColorTextureIndex = ProcessTexture(material, aiTextureType_BASE_COLOR, /*isSRGB*/ true),
+        .NormalTextureIndex = ProcessTexture(material, aiTextureType_NORMALS, /*isSRGB*/ false),
+        .RoughnessMetallic = ProcessTexture(material, aiTextureType_GLTF_METALLIC_ROUGHNESS, /*isSRGB*/ false),
+        .BaseColorFactor = {baseColor.r, baseColor.g, baseColor.b, baseColor.a},
+        .MetallicFactor = metallicFactor,
+        .RoughnessFactor = roughnessFactor,
+        .AlphaCutoff = GetAlphaCutoff(*material),
+    });
     m_MaterialToIndexMap[material] = materialIndex;
     return materialIndex;
 }

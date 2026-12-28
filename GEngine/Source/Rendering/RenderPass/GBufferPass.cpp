@@ -122,11 +122,8 @@ void GBufferPass::OnRender(CommandList& commandList, const GBufferTextures& gBuf
     cmdList->SetGraphicsRootConstantBufferView(1, sceneInfoCB.GetGPUVirtualAddress());
     for (const MeshBatch& batch : batches) {
         const GBufferConstants constants{
-            .AlbedoIndex = batch.Material.AlbedoIndex,
-            .NormalIndex = batch.Material.NormalIndex,
-            .RoughnessMetallicIndex = batch.Material.RoughnessMetallicIndex,
+            .MaterialIndex = batch.MaterialIndex,
             .InstanceDataStart = batch.InstanceStart,
-            .AlphaCutoff = batch.Material.AlphaCutoff,
         };
         cmdList->SetGraphicsRoot32BitConstants(0, RootConstantCount<GBufferConstants>, &constants, 0);
 

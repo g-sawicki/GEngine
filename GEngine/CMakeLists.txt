@@ -64,6 +64,7 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Assets/Shaders/Interop/Fxaa.h"
     "Assets/Shaders/Interop/GBuffer.h"
     "Assets/Shaders/Interop/Light.h"
+    "Assets/Shaders/Interop/Material.h"
     "Assets/Shaders/Interop/ShadowPass.h"
     "Assets/Shaders/Interop/Skybox.h"
     "Assets/Shaders/Interop/SSAO.h"

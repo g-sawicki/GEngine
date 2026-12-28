@@ -6,6 +6,7 @@
 #include "Graphics/D3D12/D3D12Common.hpp"
 #include "Interop/Common.h"
 #include "Interop/Light.h"
+#include "Interop/Material.h"
 #include "Rendering/Culling.hpp"
 #include "UI/ImGui/Backends/D3D12/ImGuiD3D12RendererBackend.hpp"
 
@@ -148,8 +149,11 @@ Renderer::FrameResource::FrameResource(Device& device)
                                                     .HeapType = D3D12_HEAP_TYPE_UPLOAD,
                                                     .MiscFlags = BufferMiscFlags::ConstantBuffer}),
       LightDataStructuredBuffer(device, {.Size = kMaxLights * sizeof(LightData), .HeapType = D3D12_HEAP_TYPE_UPLOAD}),
+      MaterialDataStructuredBuffer(device,
+                                   {.Size = kMaxMaterials * sizeof(MaterialData), .HeapType = D3D12_HEAP_TYPE_UPLOAD}),
       TransientLinearAllocator(device, kTransientLinearAllocatorSize) {
     LightDataStructuredBuffer.CreateStructuredBufferSRV(device, kMaxLights, sizeof(LightData));
+    MaterialDataStructuredBuffer.CreateStructuredBufferSRV(device, kMaxMaterials, sizeof(MaterialData));
     TransientLinearAllocator.GetBuffer().CreateStructuredBufferSRV(
         device, static_cast<UINT>(kTransientLinearAllocatorSize / sizeof(InstanceData)), sizeof(InstanceData));
 }
@@ -294,12 +298,16 @@ void Renderer::UploadSceneData(const Scene& scene, const CascadedShadowMapsData&
     sceneInfo.jitterNDC = jitterNDC;
     sceneInfo.irradianceIndex = m_SkyboxRenderer.GetIrradianceSrvIndex();
     const std::vector<LightData> lightData = scene.GetLightData();
+    const std::span<const MaterialData> materialData = m_GpuResources.GetMaterials();
 
     WriteDynamicBuffer(frame.LightDataStructuredBuffer, lightData.data(), lightData.size() * sizeof(LightData));
     sceneInfo.lightCount = static_cast<uint32_t>(lightData.size());
     sceneInfo.lightIndex = frame.LightDataStructuredBuffer.GetSrvIndex();
     sceneInfo.instanceDataIndex = frame.TransientLinearAllocator.GetBuffer().GetSrvIndex();
     sceneInfo.instanceDataOffset = instanceDataOffset;
+
+    WriteDynamicBuffer(frame.MaterialDataStructuredBuffer, materialData.data(), materialData.size_bytes());
+    sceneInfo.materialDataIndex = frame.MaterialDataStructuredBuffer.GetSrvIndex();
 
     WriteDynamicBuffer(frame.SceneInfoConstantBuffer, &sceneInfo, sizeof(sceneInfo));
     WriteDynamicBuffer(frame.CascadedShadowMapsDataConstantBuffer, &cascades, sizeof(cascades));
@@ -338,7 +346,8 @@ void Renderer::GatherRenderInstances(const Scene& scene, std::vector<RenderInsta
 
             instances.push_back({
                 .Mesh = &mesh.Geometry,
-                .Material = mesh.Material,
+                .MaterialIndex = mesh.MaterialIndex,
+                .AlphaTested = mesh.AlphaTested,
                 .World = world,
                 .Normal = normal,
                 .PreviousWorld = previousWorld,
@@ -356,8 +365,7 @@ void Renderer::BuildMeshBatches(std::span<const RenderInstance> instances, const
     std::vector<uint32_t> order(visibleItems.Indices.begin(), visibleItems.Indices.end());
     const auto batchKey = [&instances](const uint32_t index) {
         const RenderInstance& instance = instances[index];
-        return std::tuple{instance.Mesh, instance.Material.AlbedoIndex, instance.Material.NormalIndex,
-                          instance.Material.RoughnessMetallicIndex, instance.Material.AlphaCutoff};
+        return std::tuple{instance.AlphaTested, instance.Mesh, instance.MaterialIndex};
     };
     std::ranges::stable_sort(order, {}, batchKey);
 
@@ -367,7 +375,8 @@ void Renderer::BuildMeshBatches(std::span<const RenderInstance> instances, const
         if (i == 0 || batchKey(order[i]) != batchKey(order[i - 1])) {
             batches.push_back({
                 .Mesh = instance.Mesh,
-                .Material = instance.Material,
+                .MaterialIndex = instance.MaterialIndex,
+                .AlphaTested = instance.AlphaTested,
                 .InstanceStart = static_cast<uint32_t>(gpuInstances.size()),
                 .InstanceCount = 0,
             });

@@ -30,6 +30,9 @@ struct Material {
     int32_t BaseColorTextureIndex{-1};
     int32_t NormalTextureIndex{-1};
     int32_t RoughnessMetallic{-1};
+    DirectX::XMFLOAT4 BaseColorFactor{1.0f, 1.0f, 1.0f, 1.0f};
+    float MetallicFactor{};
+    float RoughnessFactor{1.0f};
     float AlphaCutoff{};
 };
 

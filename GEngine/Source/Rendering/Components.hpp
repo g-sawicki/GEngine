@@ -36,16 +36,10 @@ struct MeshGPU {
     D3D_PRIMITIVE_TOPOLOGY PrimitiveTopology{D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST};
 };
 
-struct MaterialGPU {
-    uint32_t AlbedoIndex{};
-    uint32_t NormalIndex{};
-    uint32_t RoughnessMetallicIndex{};
-    float AlphaCutoff{};
-};
-
 struct RenderInstance {
     const MeshGPU* Mesh{};
-    MaterialGPU Material{};
+    uint32_t MaterialIndex{};
+    bool AlphaTested{};
     DirectX::XMFLOAT3X4 World{};
     DirectX::XMFLOAT3X4 Normal{};
     DirectX::XMFLOAT3X4 PreviousWorld{};
@@ -55,14 +49,16 @@ struct RenderInstance {
 
 struct MeshBatch {
     const MeshGPU* Mesh{};
-    MaterialGPU Material{};
+    uint32_t MaterialIndex{};
+    bool AlphaTested{};
     uint32_t InstanceStart{};
     uint32_t InstanceCount{};
 };
 
 struct GpuMesh {
     MeshGPU Geometry{};
-    MaterialGPU Material{};
+    uint32_t MaterialIndex{};
+    bool AlphaTested{};
 };
 
 struct GpuModel {

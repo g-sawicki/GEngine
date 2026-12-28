@@ -1,5 +1,6 @@
 #include "Interop/Common.h"
 #include "Interop/Light.h"
+#include "Interop/Material.h"
 #include "Interop/ShadowPass.h"
 
 struct VSInput {
@@ -32,7 +33,11 @@ PSInput VSMain(VSInput input, uint instanceId : SV_InstanceID) {
 
 [shader("pixel")]
 void PSMain(PSInput input) {
-    Texture2D<float4> albedoTexture = ResourceDescriptorHeap[constantsCB.AlbedoIndex];
-    if (albedoTexture.Sample(texSampler, input.uv).a < constantsCB.AlphaCutoff)
+    StructuredBuffer<MaterialData> materialDataSB = ResourceDescriptorHeap[sceneInfoCB.materialDataIndex];
+    const MaterialData materialData = materialDataSB[constantsCB.MaterialIndex];
+
+    Texture2D<float4> albedoTexture = ResourceDescriptorHeap[materialData.AlbedoIndex];
+    const float alpha = albedoTexture.Sample(texSampler, input.uv).a * materialData.BaseColorFactor.a;
+    if (alpha < materialData.AlphaCutoff)
         discard;
 }

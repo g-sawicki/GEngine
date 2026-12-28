@@ -118,6 +118,7 @@ class Renderer {
         Buffer SceneInfoConstantBuffer;
         Buffer CascadedShadowMapsDataConstantBuffer;
         Buffer LightDataStructuredBuffer;
+        Buffer MaterialDataStructuredBuffer;
         LinearAllocator TransientLinearAllocator;
         uint64_t FenceValue{};
     };
