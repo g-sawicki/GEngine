@@ -2,15 +2,20 @@
 
 #include "CascadedShadowMaps.hpp"
 
-#include "Interop/Light.h"
-
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cmath>
+#include <vector>
 
 namespace GEngine::CSM {
 
 namespace {
+
+struct CascadeData {
+    std::vector<DirectX::XMMATRIX> ViewProjection;
+    std::vector<float> FarSplits;
+};
 
 struct CascadePlane {
     std::array<DirectX::XMVECTOR, 4> Corners{};
@@ -71,18 +76,16 @@ DirectX::XMVECTOR CalculateShadowCameraCenter(const CascadePlane& nearPlane, con
     return center;
 }
 
-} // namespace
-
 CascadeData CalculateCascadeData(const Camera& camera, const DirectionalLight& directionalLight,
-                                 const ShadowConfig& shadowConfig) {
-    assert(shadowConfig.CascadeCount <= kMaxCascades);
-    float farZ = std::min(camera.GetFarZ(), shadowConfig.MaxFarZ);
-    std::vector<float> cascadeDepths = DivideFrustumIntoCascades(shadowConfig.CascadeCount, camera.GetNearZ(), farZ);
+                                 const ShadowSettings& settings) {
+    assert(settings.CascadeCount <= kMaxCascades);
+    float farZ = std::min(camera.GetFarZ(), settings.MaxFarZ);
+    std::vector<float> cascadeDepths = DivideFrustumIntoCascades(settings.CascadeCount, camera.GetNearZ(), farZ);
     std::vector<CascadePlane> planes = CalculateRectangleForEachCascadeBoundary(camera, cascadeDepths);
 
     CascadeData result{};
-    result.ViewProjection.reserve(shadowConfig.CascadeCount);
-    result.FarSplits.reserve(shadowConfig.CascadeCount);
+    result.ViewProjection.reserve(settings.CascadeCount);
+    result.FarSplits.reserve(settings.CascadeCount);
 
     for (uint8_t i{}; i < planes.size() - 1; ++i) {
         DirectX::XMVECTOR center = CalculateShadowCameraCenter(planes[i], planes[i + 1]);
@@ -113,7 +116,7 @@ CascadeData CalculateCascadeData(const Camera& camera, const DirectionalLight& d
         const DirectX::XMVECTOR lightUp =
             DirectX::XMVector3Normalize(DirectX::XMVector3Cross(lightDirection, lightRight));
 
-        const float texelSize = 2.0f * radius / static_cast<float>(shadowConfig.MapSize);
+        const float texelSize = 2.0f * radius / static_cast<float>(settings.MapSize);
 
         DirectX::XMFLOAT4 eyeRight, eyeUp;
         DirectX::XMStoreFloat4(&eyeRight, DirectX::XMVector3Dot(lightPosition, lightRight));
@@ -139,6 +142,30 @@ CascadeData CalculateCascadeData(const Camera& camera, const DirectionalLight& d
     }
 
     return result;
+}
+
+} // namespace
+
+CascadedShadowMapsData BuildCascadedShadowMapsData(const Camera& camera, const DirectionalLight& directionalLight,
+                                                   const ShadowSettings& settings) {
+    CascadedShadowMapsData data{
+        .shadowMapTexelSize = 1.0f / static_cast<float>(settings.MapSize),
+        .shadowBias = settings.Bias,
+        .shadowSlopeScaleBias = settings.SlopeScaleBias,
+        .normalOffsetScale = settings.NormalOffsetScale,
+        .shadowEnabled = settings.Enabled ? 1u : 0u,
+    };
+
+    if (settings.Enabled) {
+        const CascadeData cascadeData = CalculateCascadeData(camera, directionalLight, settings);
+        data.cascadeCount = std::min<uint32_t>(static_cast<uint32_t>(cascadeData.ViewProjection.size()), kMaxCascades);
+        for (uint32_t i{}; i < data.cascadeCount; ++i) {
+            DirectX::XMStoreFloat4x4(&data.lightViewProjection[i], cascadeData.ViewProjection[i]);
+            (&data.cascadeSplits.x)[i] = cascadeData.FarSplits[i];
+        }
+    }
+
+    return data;
 }
 
 } // namespace GEngine::CSM

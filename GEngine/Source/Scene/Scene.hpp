@@ -15,7 +15,6 @@
 #include <vector>
 
 struct LightData;
-struct CascadedShadowMapsData;
 
 namespace GEngine {
 
@@ -51,10 +50,6 @@ class Scene {
     }
     [[nodiscard]] const std::vector<SpotLight>& GetSpotLights() const noexcept { return m_SpotLights; }
 
-    void SetShadowConfig(const ShadowConfig& shadowConfig) noexcept { m_ShadowConfig = shadowConfig; }
-    [[nodiscard]] const ShadowConfig& GetShadowConfig() const noexcept { return m_ShadowConfig; }
-
-    CascadedShadowMapsData GetCascadedShadowMapsData() const noexcept;
     std::vector<LightData> GetLightData() const;
 
     [[nodiscard]] ComponentRegistry& GetEntityRegistry() noexcept { return m_EntityRegistry; }
@@ -64,7 +59,6 @@ class Scene {
     Camera m_Camera{};
     Skybox m_Skybox{};
 
-    ShadowConfig m_ShadowConfig{};
     DirectionalLight m_DirectionalLight{};
     std::vector<PointLight> m_PointLights;
     std::vector<SpotLight> m_SpotLights;

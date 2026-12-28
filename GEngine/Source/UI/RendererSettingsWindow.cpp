@@ -6,6 +6,8 @@
 
 #include <imgui.h>
 
+#include <string>
+
 namespace GEngine::UI {
 
 namespace {
@@ -30,6 +32,16 @@ void BuildBlurKernel(BlurKernel& kernel) {
 
     if (changed)
         kernel = BlurKernel(settings);
+}
+
+void BuildShadows(CSM::ShadowSettings& settings) {
+    if (ImGui::BeginCombo("Map size", std::to_string(settings.MapSize).c_str())) {
+        for (const uint32_t size : {512u, 1024u, 2048u, 4096u}) {
+            if (ImGui::Selectable(std::to_string(size).c_str(), size == settings.MapSize))
+                settings.MapSize = size;
+        }
+        ImGui::EndCombo();
+    }
 }
 
 void BuildSSAO(RenderPass::SSAOSettings& settings) {
@@ -96,6 +108,8 @@ void BuildRendererSettingsWindow(RendererSettings& settings) {
         ImGui::SameLine();
         if (ImGui::RadioButton("Deferred", settings.Mode == RenderMode::Deferred))
             settings.Mode = RenderMode::Deferred;
+
+        BuildSection("Shadows", settings.Shadows, BuildShadows);
 
         ImGui::BeginDisabled(settings.Mode != RenderMode::Deferred);
         BuildSection("SSAO", settings.SSAO, BuildSSAO);

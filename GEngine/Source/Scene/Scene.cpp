@@ -4,7 +4,6 @@
 
 #include "Core/Log.hpp"
 #include "Interop/Light.h"
-#include "Rendering/CascadedShadowMaps.hpp"
 #include "Scene/ModelLoader.hpp"
 
 #include <algorithm>
@@ -17,28 +16,6 @@ namespace GEngine {
 Camera& Scene::CreateCamera(const PerspectiveDesc& desc) {
     m_Camera = Camera(desc);
     return m_Camera;
-}
-
-CascadedShadowMapsData Scene::GetCascadedShadowMapsData() const noexcept {
-    CascadedShadowMapsData cascadedShadowMapsData{
-        .shadowMapTexelSize = 1.0f / static_cast<float>(m_ShadowConfig.MapSize),
-        .shadowBias = m_ShadowConfig.Bias,
-        .shadowSlopeScaleBias = m_ShadowConfig.SlopeScaleBias,
-        .normalOffsetScale = m_ShadowConfig.NormalOffsetScale,
-        .shadowEnabled = m_ShadowConfig.Enabled ? 1u : 0u,
-    };
-
-    if (m_ShadowConfig.Enabled) {
-        const CSM::CascadeData cascadeData = CSM::CalculateCascadeData(m_Camera, m_DirectionalLight, m_ShadowConfig);
-        cascadedShadowMapsData.cascadeCount =
-            std::min<uint32_t>(static_cast<uint32_t>(cascadeData.ViewProjection.size()), kMaxCascades);
-        for (uint32_t i{}; i < cascadedShadowMapsData.cascadeCount; ++i) {
-            DirectX::XMStoreFloat4x4(&cascadedShadowMapsData.lightViewProjection[i], cascadeData.ViewProjection[i]);
-            (&cascadedShadowMapsData.cascadeSplits.x)[i] = cascadeData.FarSplits[i];
-        }
-    }
-
-    return cascadedShadowMapsData;
 }
 
 std::vector<LightData> Scene::GetLightData() const {

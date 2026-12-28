@@ -154,7 +154,7 @@ Renderer::FrameResource::FrameResource(Device& device)
         device, static_cast<UINT>(kTransientLinearAllocatorSize / sizeof(InstanceData)), sizeof(InstanceData));
 }
 
-Renderer::Renderer(HWND hwnd, uint32_t width, uint32_t height, const DeviceDesc& deviceDesc, uint32_t shadowMapSize)
+Renderer::Renderer(HWND hwnd, uint32_t width, uint32_t height, const DeviceDesc& deviceDesc)
     : m_Device(deviceDesc), m_CommandQueue(m_Device, D3D12_COMMAND_LIST_TYPE_DIRECT), m_Fence(m_Device),
       m_SwapChain(m_Device, hwnd, m_CommandQueue, width, height, SwapChain::NumFrames), m_UploadEngine(m_Device),
       m_GpuResources(m_Device, m_UploadEngine),
@@ -168,7 +168,7 @@ Renderer::Renderer(HWND hwnd, uint32_t width, uint32_t height, const DeviceDesc&
       m_AmbientOcclusionTexture(Texture(m_Device, AmbientOcclusionTargetDesc(width, height))),
       m_BlurredAmbientOcclusionTexture(Texture(m_Device, AmbientOcclusionTargetDesc(width, height))),
       m_DepthTexture(Texture(m_Device, DepthStencilTargetDesc(width, height))),
-      m_ShadowMapTexture(Texture(m_Device, ShadowMapTargetDesc(shadowMapSize))),
+      m_ShadowMapTexture(Texture(m_Device, ShadowMapTargetDesc(m_Settings.Shadows.MapSize))),
       m_GBufferTextures(CreateGBufferTextures(m_Device, width, height)),
       m_ShadowPass(m_Device, m_ShadowMapTexture.GetDesc().Format),
       m_ForwardLightingPass(m_Device, m_HdrTexture.GetDesc().Format, m_DepthTexture.GetDesc().Format),
@@ -210,6 +210,11 @@ void Renderer::OnResize(uint32_t width, uint32_t height) {
     m_SwapChain.OnResize(width, height);
 
     CreateRenderTargets(width, height);
+}
+
+void Renderer::ResizeShadowMap() {
+    Flush();
+    m_ShadowMapTexture.Create(m_Device, ShadowMapTargetDesc(m_Settings.Shadows.MapSize));
 }
 
 void Renderer::UpdateGpuScene(const Scene& scene, AssetManager& assetManager) {
@@ -385,7 +390,8 @@ uint32_t Renderer::UploadInstanceData(FrameResource& frame) {
 }
 
 void Renderer::PrepareScene(const Scene& scene, AssetManager& assetManager, FrameResource& frame) {
-    const CascadedShadowMapsData cascades = scene.GetCascadedShadowMapsData();
+    const CascadedShadowMapsData cascades =
+        CSM::BuildCascadedShadowMapsData(scene.GetActiveCamera(), scene.GetDirectionalLight(), m_Settings.Shadows);
     const DirectX::XMFLOAT2 jitterNDC = ComputeJitterNDC();
 
     UpdateGpuScene(scene, assetManager);
@@ -673,6 +679,9 @@ void Renderer::RenderToBackBuffer(FrameResource& frame, UI::Overlay* overlay) {
 }
 
 void Renderer::Render(const Scene& scene, AssetManager& assetManager, UI::Overlay* overlay) {
+    if (m_ShadowMapTexture.GetDesc().Width != m_Settings.Shadows.MapSize)
+        ResizeShadowMap();
+
     FrameResource& frame{m_FrameResources[m_SwapChain.GetCurrentBackBufferIndex()]};
 
     m_Fence.WaitForValue(frame.FenceValue);

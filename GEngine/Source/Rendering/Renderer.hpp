@@ -18,6 +18,7 @@
 #include "Graphics/D3D12/SwapChain.hpp"
 #include "Graphics/D3D12/Texture.hpp"
 #include "Interop/Common.h"
+#include "Rendering/CascadedShadowMaps.hpp"
 #include "Rendering/Components.hpp"
 #include "Rendering/Culling.hpp"
 #include "Rendering/GpuResourceCache.hpp"
@@ -69,6 +70,7 @@ struct AntiAliasingSettings {
 
 struct RendererSettings {
     RenderMode Mode{RenderMode::Deferred};
+    CSM::ShadowSettings Shadows{};
     RenderPass::SSAOSettings SSAO{};
     RenderPass::BloomSettings Bloom{};
     RenderPass::ToneMapSettings ToneMapping{};
@@ -77,7 +79,7 @@ struct RendererSettings {
 
 class Renderer {
   public:
-    Renderer(HWND hwnd, uint32_t width, uint32_t height, const DeviceDesc& deviceDesc, uint32_t shadowMapSize);
+    Renderer(HWND hwnd, uint32_t width, uint32_t height, const DeviceDesc& deviceDesc);
 
     GE_NO_COPY_NO_MOVE(Renderer)
 
@@ -134,6 +136,7 @@ class Renderer {
     };
 
     void CreateRenderTargets(uint32_t width, uint32_t height);
+    void ResizeShadowMap();
 
     void UpdateGpuScene(const Scene& scene, AssetManager& assetManager);
     [[nodiscard]] bool IsTAAActive() const noexcept;
@@ -158,6 +161,8 @@ class Renderer {
     void RenderBloom(FrameResource& frame);
     void ToneMap(FrameResource& frame);
     void RenderToBackBuffer(FrameResource& frame, UI::Overlay* overlay);
+
+    RendererSettings m_Settings{};
 
     Device m_Device;
     CommandQueue m_CommandQueue;
@@ -191,7 +196,6 @@ class Renderer {
     RenderPass::ToneMapPass m_ToneMapPass;
     RenderPass::FxaaPass m_FxaaPass;
     RenderPass::TAAResolvePass m_TAAResolvePass;
-    RendererSettings m_Settings{};
 
     SkyboxRenderer m_SkyboxRenderer;
 

@@ -53,7 +53,7 @@ void Application::Initialize() {
     m_Window->SetResizeCallback([this](uint32_t width, uint32_t height) { HandleResize(width, height); });
 
     m_Renderer = std::make_unique<Renderer>(m_Window->GetHandle(), m_Window->GetClientWidth(),
-                                            m_Window->GetClientHeight(), deviceDesc, m_Scene.GetShadowConfig().MapSize);
+                                            m_Window->GetClientHeight(), deviceDesc);
     auto platformBackend = std::make_unique<UI::ImGuiWin32PlatformBackend>(m_Window->GetHandle());
     auto rendererBackend = m_Renderer->CreateUiRendererBackend();
     m_UiOverlay = std::make_unique<UI::ImGuiLayer>(std::move(platformBackend), std::move(rendererBackend));
