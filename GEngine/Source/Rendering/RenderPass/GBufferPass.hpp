@@ -34,7 +34,7 @@ struct GBufferTargetInfo {
 };
 
 inline constexpr std::array<GBufferTargetInfo, kGBufferTargetCount> kGBufferTargets{{
-    {.Format = DXGI_FORMAT_R8G8B8A8_UNORM},
+    {.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB},
     {.Format = DXGI_FORMAT_R10G10B10A2_UNORM},
     {.Format = DXGI_FORMAT_R8G8_UNORM},
     {.Format = DXGI_FORMAT_R16G16_FLOAT,
