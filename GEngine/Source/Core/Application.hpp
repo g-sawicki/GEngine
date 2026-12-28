@@ -49,7 +49,6 @@ class Application {
     std::unique_ptr<UI::Overlay> m_UiOverlay;
 
     Specification m_Specification{};
-    DeviceDesc m_DeviceDesc{};
 
     // Timing
     uint64_t m_FrameCounter{};
