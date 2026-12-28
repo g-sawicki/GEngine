@@ -3,8 +3,6 @@
 #include "Graphics/D3D12/Buffer.hpp"
 #include "Graphics/D3D12/Device.hpp"
 
-#include <memory>
-
 namespace GEngine {
 
 struct LinearAllocation {
@@ -24,15 +22,15 @@ class LinearAllocator {
 
     [[nodiscard]] LinearAllocation Allocate(size_t size, size_t alignment);
 
-    [[nodiscard]] Buffer& GetBuffer() noexcept { return *m_Buffer; }
-    [[nodiscard]] const Buffer& GetBuffer() const noexcept { return *m_Buffer; }
+    [[nodiscard]] Buffer& GetBuffer() noexcept { return m_Buffer; }
+    [[nodiscard]] const Buffer& GetBuffer() const noexcept { return m_Buffer; }
 
   private:
+    Buffer m_Buffer;
     size_t m_Size{};
     size_t m_Index{};
     void* m_Head{};
     D3D12_GPU_VIRTUAL_ADDRESS m_GpuHead{};
-    std::unique_ptr<Buffer> m_Buffer;
 };
 
 } // namespace GEngine

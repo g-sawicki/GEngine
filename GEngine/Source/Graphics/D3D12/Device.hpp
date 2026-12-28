@@ -28,6 +28,8 @@ class Device {
 
     [[nodiscard]] bool IsDeviceRemoved() const noexcept;
 
+    [[nodiscard]] Microsoft::WRL::ComPtr<ID3D12CommandAllocator> CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE type);
+
     void SetDescriptorHeaps(CommandList& commandList);
     void LogDebugMessages() const { m_Debug.LogMessages(); }
 

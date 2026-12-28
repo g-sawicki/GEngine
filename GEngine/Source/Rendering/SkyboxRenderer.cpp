@@ -86,10 +86,9 @@ void SkyboxRenderer::Update(const Skybox& skybox) {
                              .Height = panorama->GetHeight(),
                              .Format = panorama->GetFormat(),
                              .Usage = TextureUsage::ShaderResource};
-    m_PanoramaTexture = std::make_unique<Texture>();
-    m_PanoramaTexture->Create(m_Device, panoramaDesc);
+    m_PanoramaTexture.Create(m_Device, panoramaDesc);
     const SubresourceData data{panorama->GetData().data()};
-    m_UploadEngine.UploadTexture(*m_PanoramaTexture, {&data, 1});
+    m_UploadEngine.UploadTexture(m_PanoramaTexture, {&data, 1});
 
     const uint32_t cubeMapSize = panorama->GetHeight();
     const TextureDesc cubeMapDesc{
@@ -102,7 +101,7 @@ void SkyboxRenderer::Update(const Skybox& skybox) {
         .ClearValue = {.Format = kSkyboxCubeMapFormat, .Color = {0.0f, 0.0f, 0.0f, 1.0f}},
         .InitialState = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
     };
-    m_CubeMapTexture = std::make_unique<Texture>(m_Device, cubeMapDesc);
+    m_CubeMapTexture.Create(m_Device, cubeMapDesc);
 
     const TextureDesc irradianceDesc{
         .Width = kIrradianceSize,
@@ -114,7 +113,7 @@ void SkyboxRenderer::Update(const Skybox& skybox) {
         .ClearValue = {.Format = kSkyboxCubeMapFormat, .Color = {0.0f, 0.0f, 0.0f, 1.0f}},
         .InitialState = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
     };
-    m_IrradianceTexture = std::make_unique<Texture>(m_Device, irradianceDesc);
+    m_IrradianceTexture.Create(m_Device, irradianceDesc);
 
     m_NeedsBake = true;
 
@@ -128,35 +127,35 @@ void SkyboxRenderer::BakeEnvironmentMaps(CommandList& commandList) {
     auto* cmdList = commandList.GetHandle();
 
     // Equirectangular panorama -> cube map
-    TransitionResource(cmdList, m_CubeMapTexture->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
+    TransitionResource(cmdList, m_CubeMapTexture.GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
                        D3D12_RESOURCE_STATE_RENDER_TARGET);
-    m_CubeMapBakePass.EquirectangularToCube(commandList, *m_CubeMapTexture, m_PanoramaTexture->GetSrvIndex(),
+    m_CubeMapBakePass.EquirectangularToCube(commandList, m_CubeMapTexture, m_PanoramaTexture.GetSrvIndex(),
                                             m_CubeFaceCameraCB, m_CubeMesh);
-    TransitionResource(cmdList, m_CubeMapTexture->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
+    TransitionResource(cmdList, m_CubeMapTexture.GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
                        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
     // Cube map -> diffuse irradiance
-    TransitionResource(cmdList, m_IrradianceTexture->GetResource(),
+    TransitionResource(cmdList, m_IrradianceTexture.GetResource(),
                        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
                        D3D12_RESOURCE_STATE_RENDER_TARGET);
-    m_CubeMapBakePass.ConvolveIrradiance(commandList, *m_IrradianceTexture, m_CubeMapTexture->GetSrvIndex(),
+    m_CubeMapBakePass.ConvolveIrradiance(commandList, m_IrradianceTexture, m_CubeMapTexture.GetSrvIndex(),
                                          m_CubeFaceCameraCB, m_CubeMesh);
-    TransitionResource(cmdList, m_IrradianceTexture->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
+    TransitionResource(cmdList, m_IrradianceTexture.GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
                        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
     m_NeedsBake = false;
 }
 
 uint32_t SkyboxRenderer::GetIrradianceSrvIndex() const noexcept {
-    return m_IrradianceTexture ? m_IrradianceTexture->GetSrvIndex() : INVALID_BINDLESS_INDEX;
+    return m_IrradianceTexture.GetSrvIndex();
 }
 
 void SkyboxRenderer::Render(CommandList& commandList, const Texture& colorTarget, const Texture& depthTarget,
                             Buffer& sceneInfoCB) {
-    if (!m_CubeMapTexture || m_CubeMapTexture->GetSrvIndex() == INVALID_BINDLESS_INDEX)
+    if (m_CubeMapTexture.GetSrvIndex() == INVALID_BINDLESS_INDEX)
         return;
 
-    m_SkyboxPass.OnRender(commandList, m_CubeMesh, colorTarget, depthTarget, m_CubeMapTexture->GetSrvIndex(),
+    m_SkyboxPass.OnRender(commandList, m_CubeMesh, colorTarget, depthTarget, m_CubeMapTexture.GetSrvIndex(),
                           sceneInfoCB);
 }
 

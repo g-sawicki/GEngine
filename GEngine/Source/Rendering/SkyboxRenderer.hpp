@@ -8,7 +8,6 @@
 #include "Scene/Skybox.hpp"
 
 #include <filesystem>
-#include <memory>
 
 namespace GEngine {
 
@@ -42,9 +41,9 @@ class SkyboxRenderer {
     Buffer m_CubeFaceCameraCB;
     MeshGPU m_CubeMesh;
 
-    std::unique_ptr<Texture> m_PanoramaTexture;
-    std::unique_ptr<Texture> m_CubeMapTexture;
-    std::unique_ptr<Texture> m_IrradianceTexture;
+    Texture m_PanoramaTexture;
+    Texture m_CubeMapTexture;
+    Texture m_IrradianceTexture;
     std::filesystem::path m_Path{};
     bool m_NeedsBake{false};
 };

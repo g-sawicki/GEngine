@@ -11,7 +11,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <span>
 #include <vector>
 
@@ -40,14 +39,14 @@ class UploadEngine {
     StagingAllocation AllocateStaging(UINT64 size);
 
     struct StagingChunk {
-        std::unique_ptr<Buffer> Buffer;
+        Buffer StagingBuffer;
         UINT64 Used{};
     };
 
     Device& m_Device;
     CommandQueue m_Queue;
     Microsoft::WRL::ComPtr<ID3D12CommandAllocator> m_Allocator;
-    std::unique_ptr<CommandList> m_CommandList;
+    CommandList m_CommandList;
     Fence m_Fence;
     bool m_BatchActive{};
 

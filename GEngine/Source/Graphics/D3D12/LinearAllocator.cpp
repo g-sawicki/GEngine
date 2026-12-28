@@ -6,15 +6,12 @@
 
 namespace GEngine {
 
-LinearAllocator::LinearAllocator(Device& device, size_t size) : m_Size(size) {
-    const BufferDesc desc{.Size = size, .HeapType = D3D12_HEAP_TYPE_UPLOAD};
-    m_Buffer = std::make_unique<Buffer>(device, desc);
-    m_Head = m_Buffer->Map();
-    m_GpuHead = m_Buffer->GetGPUVirtualAddress();
-}
+LinearAllocator::LinearAllocator(Device& device, size_t size)
+    : m_Buffer(device, {.Size = size, .HeapType = D3D12_HEAP_TYPE_UPLOAD}), m_Size(size), m_Head(m_Buffer.Map()),
+      m_GpuHead(m_Buffer.GetGPUVirtualAddress()) {}
 
 LinearAllocator::~LinearAllocator() {
-    m_Buffer->Unmap();
+    m_Buffer.Unmap();
 }
 
 void LinearAllocator::Reset() {

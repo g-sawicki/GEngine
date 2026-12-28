@@ -110,12 +110,14 @@ class Renderer {
     };
 
     struct FrameResource {
+        explicit FrameResource(Device& device);
+
         Microsoft::WRL::ComPtr<ID3D12CommandAllocator> CommandAllocator;
-        std::unique_ptr<CommandList> CommandList;
-        std::unique_ptr<Buffer> SceneInfoConstantBuffer;
-        std::unique_ptr<Buffer> CascadedShadowMapsDataConstantBuffer;
-        std::unique_ptr<Buffer> LightDataStructuredBuffer;
-        std::unique_ptr<LinearAllocator> TransientLinearAllocator;
+        CommandList GraphicsCommandList;
+        Buffer SceneInfoConstantBuffer;
+        Buffer CascadedShadowMapsDataConstantBuffer;
+        Buffer LightDataStructuredBuffer;
+        LinearAllocator TransientLinearAllocator;
         uint64_t FenceValue{};
     };
     using FrameResources = std::array<FrameResource, SwapChain::NumFrames>;
@@ -131,7 +133,6 @@ class Renderer {
         std::array<std::vector<MeshBatch>, kMaxCascades> CascadeBatches;
     };
 
-    FrameResources CreateFrameResources();
     void CreateRenderTargets(uint32_t width, uint32_t height);
 
     void UpdateGpuScene(const Scene& scene, AssetManager& assetManager);
@@ -164,7 +165,7 @@ class Renderer {
     SwapChain m_SwapChain;
     UploadEngine m_UploadEngine;
     GpuResourceCache m_GpuResources;
-    FrameResources m_FrameResources{};
+    FrameResources m_FrameResources;
 
     // Render pass resources
     Texture m_HdrTexture{};

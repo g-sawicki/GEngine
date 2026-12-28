@@ -80,6 +80,12 @@ bool Device::IsDeviceRemoved() const noexcept {
     return false;
 }
 
+ComPtr<ID3D12CommandAllocator> Device::CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE type) {
+    ComPtr<ID3D12CommandAllocator> allocator;
+    ThrowIfFailed(m_Device->CreateCommandAllocator(type, IID_PPV_ARGS(&allocator)));
+    return allocator;
+}
+
 void Device::SetDescriptorHeaps(CommandList& commandList) {
     ID3D12DescriptorHeap* heaps[] = {m_ShaderResourceDescriptorHeap.Get()};
     commandList.GetHandle()->SetDescriptorHeaps(static_cast<UINT>(std::size(heaps)), heaps);

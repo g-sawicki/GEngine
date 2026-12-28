@@ -29,17 +29,16 @@ constexpr UINT64 kStagingChunkSize = 1u << 20;
 } // namespace
 
 UploadEngine::UploadEngine(Device& device)
-    : m_Device(device), m_Queue(CommandQueue(device, D3D12_COMMAND_LIST_TYPE_DIRECT)), m_Fence(Fence(device)) {
-    ThrowIfFailed(device.Get()->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&m_Allocator)));
-    m_CommandList = std::make_unique<CommandList>(device, m_Allocator.Get(), D3D12_COMMAND_LIST_TYPE_DIRECT);
-}
+    : m_Device(device), m_Queue(CommandQueue(device, D3D12_COMMAND_LIST_TYPE_DIRECT)),
+      m_Allocator(device.CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT)),
+      m_CommandList(device, m_Allocator.Get(), D3D12_COMMAND_LIST_TYPE_DIRECT), m_Fence(Fence(device)) {}
 
 UploadEngine::~UploadEngine() = default;
 
 void UploadEngine::Begin() {
     assert(!m_BatchActive);
     ThrowIfFailed(m_Allocator->Reset());
-    m_CommandList->Reset(m_Allocator.Get());
+    m_CommandList.Reset(m_Allocator.Get());
     m_StagingChunks.clear();
     m_BatchActive = true;
 }
@@ -48,8 +47,8 @@ void UploadEngine::Submit() {
     assert(m_BatchActive);
     m_BatchActive = false;
 
-    ThrowIfFailed(m_CommandList->GetHandle()->Close());
-    ID3D12CommandList* const commandLists[]{m_CommandList->GetHandle()};
+    ThrowIfFailed(m_CommandList.GetHandle()->Close());
+    ID3D12CommandList* const commandLists[]{m_CommandList.GetHandle()};
     m_Queue.ExecuteCommandLists(commandLists);
 
     const uint64_t fenceValue = m_Fence.Signal(m_Queue.GetHandle());
@@ -64,7 +63,7 @@ UploadEngine::StagingAllocation UploadEngine::AllocateStaging(const UINT64 size)
     StagingChunk* chunk{};
     for (auto& candidate : m_StagingChunks) {
         const UINT64 aligned = RoundUp<kStagingAlignment>(candidate.Used);
-        if (aligned + size <= candidate.Buffer->GetDesc().Size) {
+        if (aligned + size <= candidate.StagingBuffer.GetDesc().Size) {
             chunk = &candidate;
             break;
         }
@@ -72,15 +71,15 @@ UploadEngine::StagingAllocation UploadEngine::AllocateStaging(const UINT64 size)
     if (chunk == nullptr) {
         const UINT64 chunkSize = std::max(kStagingChunkSize, RoundUp<kStagingAlignment>(size) + kStagingAlignment);
         const BufferDesc stagingDesc{.Size = chunkSize, .HeapType = D3D12_HEAP_TYPE_UPLOAD};
-        m_StagingChunks.emplace_back(StagingChunk{std::make_unique<Buffer>(m_Device, stagingDesc), 0});
+        m_StagingChunks.emplace_back(StagingChunk{.StagingBuffer = Buffer(m_Device, stagingDesc)});
         chunk = &m_StagingChunks.back();
     }
 
     const UINT64 offset = RoundUp<kStagingAlignment>(chunk->Used);
     chunk->Used = offset + size;
 
-    auto* const base = static_cast<std::byte*>(chunk->Buffer->Map());
-    return {base + offset, chunk->Buffer->GetResource(), offset};
+    auto* const base = static_cast<std::byte*>(chunk->StagingBuffer.Map());
+    return {base + offset, chunk->StagingBuffer.GetResource(), offset};
 }
 
 void UploadEngine::UploadBuffer(Buffer& dst, const void* data, const UINT64 size) {
@@ -90,7 +89,7 @@ void UploadEngine::UploadBuffer(Buffer& dst, const void* data, const UINT64 size
     const StagingAllocation staging = AllocateStaging(size);
     std::memcpy(staging.Cpu, data, size);
 
-    auto* const cmdList = m_CommandList->GetHandle();
+    auto* const cmdList = m_CommandList.GetHandle();
     const CD3DX12_RESOURCE_BARRIER toCopyDest{CD3DX12_RESOURCE_BARRIER::Transition(
         dst.GetResource(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST)};
     cmdList->ResourceBarrier(1, &toCopyDest);
@@ -132,7 +131,7 @@ void UploadEngine::UploadTexture(Texture& dst, const std::span<const Subresource
         }
     }
 
-    auto* const cmdList = m_CommandList->GetHandle();
+    auto* const cmdList = m_CommandList.GetHandle();
     const D3D12_RESOURCE_STATES restingState = GetRestingState(desc.Usage);
 
     const CD3DX12_RESOURCE_BARRIER toCopyDest{CD3DX12_RESOURCE_BARRIER::Transition(
