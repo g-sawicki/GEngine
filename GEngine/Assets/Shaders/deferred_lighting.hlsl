@@ -2,6 +2,7 @@
 #include "Interop/DeferredLighting.h"
 #include "Interop/GBuffer.h"
 #include "light.hlsli"
+#include "math.hlsli"
 
 ConstantBuffer<DeferredLightingConstants> constantsCB : register(b0);
 ConstantBuffer<SceneInfo> sceneInfoCB : register(b1);
