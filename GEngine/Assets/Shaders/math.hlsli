@@ -33,4 +33,13 @@ float2 ComputeMotionVector(float2 pixelUV, float2 jitterNDC, float4 previousClip
     return NDCToUV(currentNDC) - NDCToUV(previousNDC);
 }
 
+float RadicalInverse_VdC(uint bits) {
+    bits = reversebits(bits);
+    return float(bits) * 2.3283064365386963e-10f; // 1 / 2^32
+}
+
+float2 Hammersley(uint i, uint sampleCount) {
+    return float2(float(i) / float(sampleCount), RadicalInverse_VdC(i));
+}
+
 #endif // SHADER_MATH_H

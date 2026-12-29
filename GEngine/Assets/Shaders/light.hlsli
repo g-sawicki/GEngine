@@ -3,6 +3,7 @@
 
 #include "Interop/Common.h"
 #include "Interop/Light.h"
+#include "Interop/PrefilterEnvMap.h"
 #include "brdf.hlsli"
 
 uint SelectCascade(CascadedShadowMapsData csmData, float viewDepth) {
@@ -54,12 +55,8 @@ float3 CalculateDirectionalLight(LightData lightData, float3 viewDir, float3 nor
     float3 lightDir = normalize(lightData.direction);
     float NdotL = saturate(dot(normal, -lightDir));
     float3 radiance = lightData.color * lightData.intensity;
-
-    CookTorranceResult brdf = CookTorranceBRDF(lightDir, viewDir, normal, material);
-    float3 diffuse = material.albedo / PI * brdf.kD;
-    float3 specular = brdf.specular;
-
-    return (diffuse + specular) * NdotL * radiance * shadow;
+    float3 brdf = EvaluateBRDF(lightDir, viewDir, normal, material);
+    return brdf * NdotL * radiance * shadow;
 }
 
 float3 CalculatePointLight(LightData lightData, float3 lightDir, float distanceSquared, float3 viewDir, float3 normal,
@@ -67,12 +64,8 @@ float3 CalculatePointLight(LightData lightData, float3 lightDir, float distanceS
     const float attenuation = rcp(distanceSquared);
     float NdotL = saturate(dot(normal, -lightDir));
     float3 radiance = lightData.color * lightData.intensity * attenuation;
-
-    CookTorranceResult brdf = CookTorranceBRDF(lightDir, viewDir, normal, material);
-    float3 diffuse = material.albedo / PI * brdf.kD;
-    float3 specular = brdf.specular;
-
-    return (diffuse + specular) * NdotL * radiance;
+    float3 brdf = EvaluateBRDF(lightDir, viewDir, normal, material);
+    return brdf * NdotL * radiance;
 }
 
 float3 CalculateLight(LightData lightData, float3 worldPos, float3 viewDir, float3 normal, Material material,
@@ -106,14 +99,24 @@ float3 CalculateDirectLighting(uint32_t lightIndex, uint32_t lightCount, float3 
     return result;
 }
 
-float3 CalculateIndirectLighting(uint32_t irradianceIndex, SamplerState irradianceSampler, float3 normal,
-                                 float3 viewDir, Material material) {
-    if (irradianceIndex == kInvalidBindlessIndex)
+float3 CalculateIndirectLighting(SceneInfo sceneInfo, SamplerState iblSampler, float3 normal, float3 viewDir,
+                                 Material material, float ambientOcclusion) {
+    if (sceneInfo.irradianceIndex == kInvalidBindlessIndex)
         return 0.0f;
 
-    TextureCube irradianceTexture = ResourceDescriptorHeap[irradianceIndex];
-    const float3 irradiance = irradianceTexture.SampleLevel(irradianceSampler, normal, 0.0f).rgb;
-    return IndirectDiffuse(normal, viewDir, material, irradiance);
+    TextureCube irradianceTexture = ResourceDescriptorHeap[sceneInfo.irradianceIndex];
+    TextureCube prefilteredEnvMapTexture = ResourceDescriptorHeap[sceneInfo.prefilteredEnvMapIndex];
+    Texture2D brdfLUTTexture = ResourceDescriptorHeap[sceneInfo.brdfLUTIndex];
+
+    float NdotV = saturate(dot(normal, viewDir));
+    float3 R = reflect(-viewDir, normal);
+
+    const float3 irradiance = irradianceTexture.SampleLevel(iblSampler, normal, 0.0f).rgb;
+    const float prefilteredMip = material.roughness * (kPrefilteredEnvMapMipCount - 1);
+    const float3 prefilteredColor = prefilteredEnvMapTexture.SampleLevel(iblSampler, R, prefilteredMip).rgb;
+    const float2 envBRDF = brdfLUTTexture.SampleLevel(iblSampler, float2(NdotV, material.roughness), 0.0f).rg;
+
+    return IndirectLighting(material, NdotV, ambientOcclusion, irradiance, prefilteredColor, envBRDF);
 }
 
 #endif // SHADER_LIGHT_H

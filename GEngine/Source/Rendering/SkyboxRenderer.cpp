@@ -4,6 +4,7 @@
 
 #include "Core/Utility/Image.hpp"
 #include "Graphics/D3D12/D3D12Common.hpp"
+#include "Interop/PrefilterEnvMap.h"
 #include "Rendering/GpuResourceCache.hpp"
 #include "Rendering/MeshFactory.hpp"
 #include "Rendering/UploadEngine.hpp"
@@ -30,7 +31,7 @@ constexpr DXGI_FORMAT kSkyboxCubeMapFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
 constexpr uint32_t kIrradianceSize = 32;
 
 constexpr uint32_t kPrefilteredEnvMapSize = 128;
-constexpr uint16_t kPrefilteredEnvMapMipCount = 5;
+constexpr uint32_t kBRDFLUTSize = 128;
 
 [[nodiscard]] CubeFaceCameraData BuildCubeFaceCameras() {
     CubeFaceCameraData cameraData{};
@@ -69,10 +70,15 @@ SkyboxRenderer::SkyboxRenderer(Device& device, UploadEngine& uploadEngine, GpuRe
                                const DXGI_FORMAT colorFormat, const DXGI_FORMAT depthFormat)
     : m_Device(device), m_UploadEngine(uploadEngine), m_Resources(resources),
       m_CubeMapBakePass(device, kSkyboxCubeMapFormat), m_GenerateMipsPass(device), m_PrefilterEnvMapPass(device),
-      m_SkyboxPass(device, colorFormat, depthFormat),
+      m_BRDFLUTPass(device), m_SkyboxPass(device, colorFormat, depthFormat),
       m_CubeFaceCameraCB(device, BufferDesc{.Size = sizeof(CubeFaceCameraData),
                                             .HeapType = D3D12_HEAP_TYPE_UPLOAD,
-                                            .MiscFlags = BufferMiscFlags::ConstantBuffer}) {
+                                            .MiscFlags = BufferMiscFlags::ConstantBuffer}),
+      m_BRDFLUTTexture(device, TextureDesc{.Width = kBRDFLUTSize,
+                                           .Height = kBRDFLUTSize,
+                                           .Format = DXGI_FORMAT_R16G16_FLOAT,
+                                           .Usage = TextureUsage::ShaderResource | TextureUsage::UnorderedAccess,
+                                           .InitialState = D3D12_RESOURCE_STATE_UNORDERED_ACCESS}) {
     m_UploadEngine.Begin();
     m_CubeMesh = m_Resources.StageMesh(MeshFactory::Cube());
     m_UploadEngine.Submit();
@@ -148,7 +154,20 @@ void SkyboxRenderer::Update(const Skybox& skybox) {
     m_UploadEngine.Submit();
 }
 
+void SkyboxRenderer::BakeBRDFLUT(CommandList& commandList) {
+    if (m_BRDFLUTBaked)
+        return;
+
+    m_BRDFLUTPass.Dispatch(commandList, m_BRDFLUTTexture.GetUavIndex(), kBRDFLUTSize);
+    TransitionResource(commandList.GetHandle(), m_BRDFLUTTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                       D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+
+    m_BRDFLUTBaked = true;
+}
+
 void SkyboxRenderer::BakeEnvironmentMaps(CommandList& commandList) {
+    BakeBRDFLUT(commandList);
+
     if (!m_NeedsBake)
         return;
 
@@ -203,6 +222,14 @@ void SkyboxRenderer::BakeEnvironmentMaps(CommandList& commandList) {
 
 uint32_t SkyboxRenderer::GetIrradianceSrvIndex() const noexcept {
     return m_IrradianceTexture.GetSrvIndex();
+}
+
+uint32_t SkyboxRenderer::GetPrefilteredEnvMapSRVIndex() const noexcept {
+    return m_PrefilteredEnvMapTexture.GetSrvIndex();
+}
+
+uint32_t SkyboxRenderer::GetBRDFLUTSRVIndex() const noexcept {
+    return m_BRDFLUTTexture.GetSrvIndex();
 }
 
 void SkyboxRenderer::Render(CommandList& commandList, const Texture& colorTarget, const Texture& depthTarget,

@@ -297,6 +297,8 @@ void Renderer::UploadSceneData(const Scene& scene, const CascadedShadowMapsData&
     sceneInfo.screenResolution.y = m_SwapChain.GetHeight();
     sceneInfo.jitterNDC = jitterNDC;
     sceneInfo.irradianceIndex = m_SkyboxRenderer.GetIrradianceSrvIndex();
+    sceneInfo.prefilteredEnvMapIndex = m_SkyboxRenderer.GetPrefilteredEnvMapSRVIndex();
+    sceneInfo.brdfLUTIndex = m_SkyboxRenderer.GetBRDFLUTSRVIndex();
     const std::vector<LightData> lightData = scene.GetLightData();
     const std::span<const MaterialData> materialData = m_GpuResources.GetMaterials();
 

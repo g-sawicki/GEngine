@@ -17,6 +17,7 @@ compile_shader("blur.hlsl" "BlurCS" "cs_6_6" "blur_cs.cso")
 compile_shader("tonemap.hlsl" "ToneMapCS" "cs_6_6" "tonemap_cs.cso")
 compile_shader("fxaa.hlsl" "FxaaCS" "cs_6_6" "fxaa_cs.cso")
 compile_shader("motion_vectors_resolve.hlsl" "MotionVectorsResolveCS" "cs_6_6" "motion_vectors_resolve_cs.cso")
+compile_shader("brdf_lut.hlsl" "BRDFLUTCS" "cs_6_6" "brdf_lut_cs.cso")
 compile_shader("prefilter_env_map.hlsl" "PrefilterEnvMapCS" "cs_6_6" "prefilter_env_map_cs.cso")
 compile_shader("generate_mips.hlsl" "GenerateMipsCS" "cs_6_6" "generate_mips_cs.cso")
 compile_shader("skybox.hlsl" "VSMain" "vs_6_6" "skybox_vs.cso")
@@ -41,6 +42,7 @@ set(GENGINE_SHADERS
     "${SHADER_GEN_DIR}/tonemap_cs.cso"
     "${SHADER_GEN_DIR}/fxaa_cs.cso"
     "${SHADER_GEN_DIR}/motion_vectors_resolve_cs.cso"
+    "${SHADER_GEN_DIR}/brdf_lut_cs.cso"
     "${SHADER_GEN_DIR}/prefilter_env_map_cs.cso"
     "${SHADER_GEN_DIR}/generate_mips_cs.cso"
     "${SHADER_GEN_DIR}/skybox_vs.cso"
@@ -57,6 +59,7 @@ add_custom_target(GEngineShaders ALL DEPENDS ${GENGINE_SHADERS})
 add_dependencies(GEngine GEngineShaders)
 
 target_sources(${PROJECT_NAME} PRIVATE
+    "Assets/Shaders/Interop/BRDFLUT.h"
     "Assets/Shaders/Interop/Bloom.h"
     "Assets/Shaders/Interop/Blur.h"
     "Assets/Shaders/Interop/BlurKernel.h"
@@ -129,6 +132,8 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Source/Platform/Windows/Window.cpp"
     "Source/Platform/Windows/Window.hpp"
 
+    "Source/Rendering/RenderPass/BRDFLUTPass.cpp"
+    "Source/Rendering/RenderPass/BRDFLUTPass.hpp"
     "Source/Rendering/RenderPass/BloomPass.cpp"
     "Source/Rendering/RenderPass/BloomPass.hpp"
     "Source/Rendering/RenderPass/BlurPass.cpp"

@@ -7,9 +7,8 @@
 ConstantBuffer<DeferredLightingConstants> constantsCB : register(b0);
 ConstantBuffer<SceneInfo> sceneInfoCB : register(b1);
 ConstantBuffer<CascadedShadowMapsData> csmDataCB : register(b2);
-SamplerState texSampler : register(s0);
+SamplerState linearClampSampler : register(s0);
 SamplerComparisonState shadowSampler : register(s1);
-SamplerState ambientOcclusionSampler : register(s2);
 
 [shader("compute")]
 [numthreads(8, 8, 1)]
@@ -31,7 +30,7 @@ void DeferredLightingCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     const float3 albedo = albedoTexture[pixelCoords];
     const float3 normal = normalize(normalTexture[pixelCoords] * 2.0f - 1.0f);
     const float2 roughnessMetallic = roughnessMetallicTexture[pixelCoords];
-    const float ambientOcclusion = ambientOcclusionTexture.SampleLevel(ambientOcclusionSampler, uv, 0);
+    const float ambientOcclusion = ambientOcclusionTexture.SampleLevel(linearClampSampler, uv, 0);
     const float depth = depthTexture[pixelCoords];
 
     Material material;
@@ -46,11 +45,12 @@ void DeferredLightingCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     float shadow = ComputeShadow(csmDataCB, shadowSampler, sceneInfoCB.cameraPosition, sceneInfoCB.cameraForward,
                                  worldPos, shadowTexture);
 
-    float3 indirectLighting = CalculateIndirectLighting(sceneInfoCB.irradianceIndex, texSampler, normal, V, material);
+    float3 indirectLighting = CalculateIndirectLighting(sceneInfoCB, linearClampSampler, normal, V, material,
+                                                        ambientOcclusion);
 
     float3 directLighting = CalculateDirectLighting(sceneInfoCB.lightIndex, sceneInfoCB.lightCount, worldPos, V, normal,
                                                     material, shadow);
 
-    float3 color = indirectLighting * ambientOcclusion + directLighting;
+    float3 color = indirectLighting + directLighting;
     hdrTexture[dispatchThreadId.xy] = float4(color, 1.0f);
 }

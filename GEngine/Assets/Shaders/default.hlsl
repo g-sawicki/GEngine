@@ -23,6 +23,7 @@ ConstantBuffer<SceneInfo> sceneInfoCB : register(b1);
 ConstantBuffer<CascadedShadowMapsData> csmDataCB : register(b2);
 SamplerState texSampler : register(s0);
 SamplerComparisonState shadowSampler : register(s1);
+SamplerState linearClampSampler : register(s2);
 
 [shader("vertex")]
 PSInput VSMain(VSInput input, uint instanceId : SV_InstanceID) {
@@ -73,7 +74,7 @@ float4 PSMain(PSInput input) : SV_TARGET {
     float shadow = ComputeShadow(csmDataCB, shadowSampler, sceneInfoCB.cameraPosition, sceneInfoCB.cameraForward,
                                  input.worldPos, shadowTexture);
 
-    float3 indirectLighting = CalculateIndirectLighting(sceneInfoCB.irradianceIndex, texSampler, normal, V, material);
+    float3 indirectLighting = CalculateIndirectLighting(sceneInfoCB, linearClampSampler, normal, V, material, 1.0f);
 
     float3 directLighting = CalculateDirectLighting(sceneInfoCB.lightIndex, sceneInfoCB.lightCount, input.worldPos, V, normal,
                                                     material, shadow);

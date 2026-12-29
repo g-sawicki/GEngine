@@ -3,6 +3,7 @@
 #include "Core/Utility/Defines.hpp"
 #include "Graphics/D3D12/Buffer.hpp"
 #include "Rendering/Components.hpp"
+#include "Rendering/RenderPass/BRDFLUTPass.hpp"
 #include "Rendering/RenderPass/CubeMapBakePass.hpp"
 #include "Rendering/RenderPass/GenerateMipsPass.hpp"
 #include "Rendering/RenderPass/PrefilterEnvMapPass.hpp"
@@ -31,8 +32,12 @@ class SkyboxRenderer {
     void Render(CommandList& commandList, const Texture& colorTarget, const Texture& depthTarget, Buffer& sceneInfoCB);
 
     [[nodiscard]] uint32_t GetIrradianceSrvIndex() const noexcept;
+    [[nodiscard]] uint32_t GetPrefilteredEnvMapSRVIndex() const noexcept;
+    [[nodiscard]] uint32_t GetBRDFLUTSRVIndex() const noexcept;
 
   private:
+    void BakeBRDFLUT(CommandList& commandList);
+
     Device& m_Device;
     UploadEngine& m_UploadEngine;
     GpuResourceCache& m_Resources;
@@ -40,10 +45,14 @@ class SkyboxRenderer {
     RenderPass::CubeMapBakePass m_CubeMapBakePass;
     RenderPass::GenerateMipsPass m_GenerateMipsPass;
     RenderPass::PrefilterEnvMapPass m_PrefilterEnvMapPass;
+    RenderPass::BRDFLUTPass m_BRDFLUTPass;
     RenderPass::SkyboxPass m_SkyboxPass;
 
     Buffer m_CubeFaceCameraCB;
     MeshGPU m_CubeMesh;
+
+    Texture m_BRDFLUTTexture;
+    bool m_BRDFLUTBaked{false};
 
     Texture m_PanoramaTexture;
     Texture m_CubeMapTexture;

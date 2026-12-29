@@ -3,6 +3,8 @@
 
 #include "Interop.h"
 
+INTEROP_CONSTANT uint32_t kPrefilteredEnvMapMipCount = 5;
+
 struct PrefilterEnvMapConstants {
     uint32_t InputIndex;
     uint32_t OutputIndex;
