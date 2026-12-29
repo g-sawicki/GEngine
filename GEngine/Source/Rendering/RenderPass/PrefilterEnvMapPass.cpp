@@ -9,12 +9,6 @@
 
 namespace GEngine::RenderPass {
 
-namespace {
-
-constexpr UINT kCubeFaceCount = 6;
-
-} // namespace
-
 PrefilterEnvMapPass::PrefilterEnvMapPass(Device& device)
     : m_RootSignature(CreateRootSignature(device)), m_PipelineState(CreatePipelineState(device, m_RootSignature)) {}
 

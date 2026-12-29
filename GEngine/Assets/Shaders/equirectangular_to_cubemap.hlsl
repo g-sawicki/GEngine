@@ -14,6 +14,6 @@ float4 PSMain(PSInput input) : SV_TARGET {
 
     const float3 direction = normalize(input.cubeDirection);
     const float2 uv = DirectionToEquirectUV(direction);
-    const float3 color = inputTexture.Sample(equirectSampler, uv);
+    const float3 color = min(inputTexture.Sample(equirectSampler, uv), kHalfMax);
     return float4(color, 1.0f);
 }

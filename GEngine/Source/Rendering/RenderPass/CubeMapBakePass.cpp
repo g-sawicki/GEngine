@@ -133,7 +133,7 @@ void CubeMapBakePass::RenderCubeFaces(CommandList& commandList, PipelineState& p
     cmdList->SetPipelineState(pipelineState.Get());
     cmdList->SetGraphicsRootConstantBufferView(1, cubeFaceCameraBuffer.GetGPUVirtualAddress());
 
-    for (uint16_t i{}; i < 6; ++i) {
+    for (uint16_t i{}; i < kCubeFaceCount; ++i) {
         const D3D12_CPU_DESCRIPTOR_HANDLE colorRtv = targetTexture.GetRtvHandle(i);
         cmdList->OMSetRenderTargets(1, &colorRtv, FALSE, nullptr);
 

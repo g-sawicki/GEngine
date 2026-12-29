@@ -1,8 +1,11 @@
 #include "Interop/PrefilterEnvMap.h"
+#include "brdf.hlsli"
 #include "math.hlsli"
 
 ConstantBuffer<PrefilterEnvMapConstants> constantsCB : register(b0);
 SamplerState texSampler : register(s0);
+
+static const uint kSampleCount = 1024;
 
 float RadicalInverse_VdC(uint bits) {
     bits = reversebits(bits);
@@ -27,6 +30,13 @@ float3 ImportanceSampleGGX(float2 Xi, float3 N, float roughness) {
     return normalize(tangent * H.x + bitangent * H.y + N * H.z);
 }
 
+float GetMipLevel(const float3 N, const float3 H, const float roughness, const float resolution) {
+    const float pdf = DistributionTrowbridgeReitzGGX(N, H, roughness) / 4.0f;
+    const float saTexel = 4.0f * PI / (6.0f * resolution * resolution);
+    const float saSample = 1.0f / (float(kSampleCount) * pdf);
+    return max(0.5f * log2(saSample / saTexel), 0.0f);
+}
+
 float3 CubeFaceDirection(uint face, float2 uv) {
     const float u = uv.x * 2.0f - 1.0f;
     const float v = uv.y * 2.0f - 1.0f;
@@ -43,8 +53,6 @@ float3 CubeFaceDirection(uint face, float2 uv) {
     return normalize(direction);
 }
 
-static const uint kSampleCount = 1024;
-
 [shader("compute")]
 [numthreads(8, 8, 1)]
 void PrefilterEnvMapCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
@@ -56,18 +64,23 @@ void PrefilterEnvMapCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
 
     const float2 uv = GetCenterBiasedUV(dispatchThreadId.xy, uint2(width, height));
     const float3 N = CubeFaceDirection(dispatchThreadId.z, uv);
+    const float roughness = max(constantsCB.Roughness, kMinRoughness);
+
+    uint inputWidth, inputHeight;
+    inputTexture.GetDimensions(inputWidth, inputHeight);
 
     float totalWeight = 0.0f;
     float3 prefilteredColor = 0.0f;
     for (uint i = 0; i < kSampleCount; ++i) {
         const float2 Xi = Hammersley(i, kSampleCount);
-        const float3 H = ImportanceSampleGGX(Xi, N, constantsCB.Roughness);
+        const float3 H = ImportanceSampleGGX(Xi, N, roughness);
+
         // View direction is unknown here, assume V = N
         const float3 L = reflect(-N, H);
-
         const float NdotL = saturate(dot(N, L));
         if (NdotL > 0.0f) {
-            prefilteredColor += inputTexture.SampleLevel(texSampler, L, 0.0f) * NdotL;
+            const float mipLevel = GetMipLevel(N, H, roughness, inputWidth);
+            prefilteredColor += inputTexture.SampleLevel(texSampler, L, mipLevel) * NdotL;
             totalWeight += NdotL;
         }
     }

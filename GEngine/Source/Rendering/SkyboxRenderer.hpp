@@ -4,6 +4,7 @@
 #include "Graphics/D3D12/Buffer.hpp"
 #include "Rendering/Components.hpp"
 #include "Rendering/RenderPass/CubeMapBakePass.hpp"
+#include "Rendering/RenderPass/GenerateMipsPass.hpp"
 #include "Rendering/RenderPass/PrefilterEnvMapPass.hpp"
 #include "Rendering/RenderPass/SkyboxPass.hpp"
 #include "Scene/Skybox.hpp"
@@ -37,6 +38,7 @@ class SkyboxRenderer {
     GpuResourceCache& m_Resources;
 
     RenderPass::CubeMapBakePass m_CubeMapBakePass;
+    RenderPass::GenerateMipsPass m_GenerateMipsPass;
     RenderPass::PrefilterEnvMapPass m_PrefilterEnvMapPass;
     RenderPass::SkyboxPass m_SkyboxPass;
 

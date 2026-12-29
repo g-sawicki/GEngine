@@ -18,6 +18,7 @@ compile_shader("tonemap.hlsl" "ToneMapCS" "cs_6_6" "tonemap_cs.cso")
 compile_shader("fxaa.hlsl" "FxaaCS" "cs_6_6" "fxaa_cs.cso")
 compile_shader("motion_vectors_resolve.hlsl" "MotionVectorsResolveCS" "cs_6_6" "motion_vectors_resolve_cs.cso")
 compile_shader("prefilter_env_map.hlsl" "PrefilterEnvMapCS" "cs_6_6" "prefilter_env_map_cs.cso")
+compile_shader("generate_mips.hlsl" "GenerateMipsCS" "cs_6_6" "generate_mips_cs.cso")
 compile_shader("skybox.hlsl" "VSMain" "vs_6_6" "skybox_vs.cso")
 compile_shader("skybox.hlsl" "PSMain" "ps_6_6" "skybox_ps.cso")
 compile_shader("ssao.hlsl" "SSAOCS" "cs_6_6" "ssao_cs.cso")
@@ -41,6 +42,7 @@ set(GENGINE_SHADERS
     "${SHADER_GEN_DIR}/fxaa_cs.cso"
     "${SHADER_GEN_DIR}/motion_vectors_resolve_cs.cso"
     "${SHADER_GEN_DIR}/prefilter_env_map_cs.cso"
+    "${SHADER_GEN_DIR}/generate_mips_cs.cso"
     "${SHADER_GEN_DIR}/skybox_vs.cso"
     "${SHADER_GEN_DIR}/skybox_ps.cso"
     "${SHADER_GEN_DIR}/ssao_cs.cso"
@@ -65,6 +67,7 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Assets/Shaders/Interop/ForwardLighting.h"
     "Assets/Shaders/Interop/Fxaa.h"
     "Assets/Shaders/Interop/GBuffer.h"
+    "Assets/Shaders/Interop/GenerateMips.h"
     "Assets/Shaders/Interop/Light.h"
     "Assets/Shaders/Interop/Material.h"
     "Assets/Shaders/Interop/PrefilterEnvMap.h"
@@ -140,6 +143,8 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Source/Rendering/RenderPass/FxaaPass.hpp"
     "Source/Rendering/RenderPass/GBufferPass.cpp"
     "Source/Rendering/RenderPass/GBufferPass.hpp"
+    "Source/Rendering/RenderPass/GenerateMipsPass.cpp"
+    "Source/Rendering/RenderPass/GenerateMipsPass.hpp"
     "Source/Rendering/RenderPass/MotionVectorsResolvePass.cpp"
     "Source/Rendering/RenderPass/MotionVectorsResolvePass.hpp"
     "Source/Rendering/RenderPass/PrefilterEnvMapPass.cpp"
