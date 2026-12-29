@@ -11,6 +11,7 @@ inline void ThrowIfFailed(HRESULT hr, const std::source_location& loc = std::sou
 }
 
 constexpr uint32_t INVALID_BINDLESS_INDEX = 0xFFFFFFFF;
+constexpr uint32_t kCubeFaceCount = 6;
 
 template <typename T>
     requires(std::is_trivially_copyable_v<T> && sizeof(T) % sizeof(uint32_t) == 0)

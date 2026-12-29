@@ -36,6 +36,7 @@ Texture::Texture(Texture&& other) noexcept
     : m_Resource(std::move(other.m_Resource)), m_Desc(std::exchange(other.m_Desc, {})),
       m_RtvIndices(std::move(other.m_RtvIndices)), m_DsvIndices(std::move(other.m_DsvIndices)),
       m_UavIndices(std::move(other.m_UavIndices)), m_SrvIndex(std::exchange(other.m_SrvIndex, INVALID_BINDLESS_INDEX)),
+      m_CubeFacesSRVIndex(std::exchange(other.m_CubeFacesSRVIndex, INVALID_BINDLESS_INDEX)),
       m_Device(std::exchange(other.m_Device, nullptr)) {}
 
 Texture& Texture::operator=(Texture&& other) noexcept {
@@ -47,6 +48,7 @@ Texture& Texture::operator=(Texture&& other) noexcept {
         m_DsvIndices = std::move(other.m_DsvIndices);
         m_UavIndices = std::move(other.m_UavIndices);
         m_SrvIndex = std::exchange(other.m_SrvIndex, INVALID_BINDLESS_INDEX);
+        m_CubeFacesSRVIndex = std::exchange(other.m_CubeFacesSRVIndex, INVALID_BINDLESS_INDEX);
         m_Device = std::exchange(other.m_Device, nullptr);
     }
     return *this;
@@ -86,7 +88,7 @@ Texture Texture::WrapSwapChainBuffer(Device& device, ID3D12Resource* resource) {
 
 void Texture::Create(Device& device, const TextureDesc& desc) {
     Reset();
-    assert(!desc.IsCubeMap || desc.DepthOrArraySize == 6);
+    assert(!desc.IsCubeMap || desc.DepthOrArraySize == kCubeFaceCount);
 
     // Flags
     D3D12_RESOURCE_FLAGS flags{D3D12_RESOURCE_FLAG_NONE};
@@ -124,13 +126,13 @@ void Texture::Create(Device& device, const TextureDesc& desc) {
     m_Desc = desc;
     m_Device = &device;
 
-    CreateShaderResourceView();
+    CreateShaderResourceViews();
     CreateUnorderedAccessViews();
     CreateRenderTargetViews();
     CreateDepthStencilViews();
 }
 
-void Texture::CreateShaderResourceView() {
+void Texture::CreateShaderResourceViews() {
     if (!HasUsage(m_Desc.Usage, TextureUsage::ShaderResource))
         return;
 
@@ -139,10 +141,21 @@ void Texture::CreateShaderResourceView() {
         .Format = formatInfo.ShaderResource,
         .Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
     };
+
+    auto& descriptorHeap = m_Device->GetShaderResourceDescriptorHeap();
+    const auto createView = [&] {
+        const uint32_t index = descriptorHeap.Allocate();
+        m_Device->Get()->CreateShaderResourceView(m_Resource.Get(), &srvDesc, descriptorHeap.GetCpuHandle(index));
+        return index;
+    };
+
     if (m_Desc.IsCubeMap) {
         srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
         srvDesc.TextureCube = {.MostDetailedMip = 0, .MipLevels = m_Desc.MipCount, .ResourceMinLODClamp = 0.0f};
-    } else if (m_Desc.DepthOrArraySize > 1) {
+        m_SrvIndex = createView();
+    }
+
+    if (m_Desc.DepthOrArraySize > 1) {
         srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
         srvDesc.Texture2DArray = {.MostDetailedMip = 0,
                                   .MipLevels = m_Desc.MipCount,
@@ -156,10 +169,7 @@ void Texture::CreateShaderResourceView() {
             .MostDetailedMip = 0, .MipLevels = m_Desc.MipCount, .PlaneSlice = 0, .ResourceMinLODClamp = 0.0f};
     }
 
-    auto& descriptorHeap = m_Device->GetShaderResourceDescriptorHeap();
-    m_SrvIndex = descriptorHeap.Allocate();
-    const D3D12_CPU_DESCRIPTOR_HANDLE handle = descriptorHeap.GetCpuHandle(m_SrvIndex);
-    m_Device->Get()->CreateShaderResourceView(m_Resource.Get(), &srvDesc, handle);
+    (m_Desc.IsCubeMap ? m_CubeFacesSRVIndex : m_SrvIndex) = createView();
 }
 
 void Texture::CreateUnorderedAccessViews() {
@@ -264,6 +274,8 @@ void Texture::ReleaseDescriptors() noexcept {
         auto& shaderResourceDescriptorHeap = m_Device->GetShaderResourceDescriptorHeap();
         if (m_SrvIndex != INVALID_BINDLESS_INDEX)
             shaderResourceDescriptorHeap.Deallocate(m_SrvIndex);
+        if (m_CubeFacesSRVIndex != INVALID_BINDLESS_INDEX)
+            shaderResourceDescriptorHeap.Deallocate(m_CubeFacesSRVIndex);
         for (const uint32_t index : m_UavIndices)
             shaderResourceDescriptorHeap.Deallocate(index);
     }
@@ -271,6 +283,7 @@ void Texture::ReleaseDescriptors() noexcept {
     m_DsvIndices.clear();
     m_UavIndices.clear();
     m_SrvIndex = INVALID_BINDLESS_INDEX;
+    m_CubeFacesSRVIndex = INVALID_BINDLESS_INDEX;
     m_Device = nullptr;
 }
 
