@@ -3,6 +3,7 @@
 #include "Texture.hpp"
 
 #include "D3D12Common.hpp"
+#include "Device.hpp"
 
 #include <limits>
 #include <utility>
@@ -128,6 +129,16 @@ void Texture::Create(Device& device, const TextureDesc& desc) {
     CreateUnorderedAccessViews();
     CreateRenderTargetViews();
     CreateDepthStencilViews();
+}
+
+D3D12_CPU_DESCRIPTOR_HANDLE Texture::GetRtvHandle(uint16_t arraySlice) const {
+    assert(m_Device != nullptr);
+    return m_Device->GetRtvDescriptorHeap().GetCpuHandle(m_RtvIndices.at(arraySlice));
+}
+
+D3D12_CPU_DESCRIPTOR_HANDLE Texture::GetDsvHandle(uint16_t arraySlice) const {
+    assert(m_Device != nullptr);
+    return m_Device->GetDsvDescriptorHeap().GetCpuHandle(m_DsvIndices.at(arraySlice));
 }
 
 void Texture::CreateShaderResourceViews() {

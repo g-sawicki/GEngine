@@ -2,7 +2,6 @@
 
 #include "Core/Utility/Defines.hpp"
 #include "D3D12Common.hpp"
-#include "Device.hpp"
 
 #include <d3d12.h>
 #include <dxgiformat.h>
@@ -11,6 +10,8 @@
 #include <cstdint>
 
 namespace GEngine {
+
+class Device;
 
 enum class TextureUsage : uint32_t {
     None = 0,
@@ -71,14 +72,8 @@ class Texture {
     [[nodiscard]] ID3D12Resource* GetResource() const noexcept { return m_Resource.Get(); }
     [[nodiscard]] const TextureDesc& GetDesc() const noexcept { return m_Desc; }
 
-    [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE GetRtvHandle(uint16_t arraySlice = 0) const {
-        assert(m_Device != nullptr);
-        return m_Device->GetRtvDescriptorHeap().GetCpuHandle(m_RtvIndices.at(arraySlice));
-    }
-    [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE GetDsvHandle(uint16_t arraySlice = 0) const {
-        assert(m_Device != nullptr);
-        return m_Device->GetDsvDescriptorHeap().GetCpuHandle(m_DsvIndices.at(arraySlice));
-    }
+    [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE GetRtvHandle(uint16_t arraySlice = 0) const;
+    [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE GetDsvHandle(uint16_t arraySlice = 0) const;
     [[nodiscard]] uint32_t GetSrvIndex() const noexcept { return m_SrvIndex; }
     [[nodiscard]] uint32_t GetCubeFacesSRVIndex() const {
         assert(m_CubeFacesSRVIndex != INVALID_BINDLESS_INDEX);
