@@ -1,5 +1,6 @@
 #include "Interop/Common.h"
 #include "Interop/SSAO.h"
+#include "gbuffer.hlsli"
 #include "math.hlsli"
 #include "root_signature.hlsli"
 
@@ -23,7 +24,7 @@ void SSAOCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     const float2 uv = GetCenterBiasedUV(dispatchThreadId.xy, resolution);
 
     const uint2 inputPixelCoord = uint2(uv * float2(sceneInfoCB.screenResolution));
-    const float3 worldNormal = normalize(normalTexture[inputPixelCoord] * 2.0f - 1.0f);
+    const float3 worldNormal = DecodeNormal(normalTexture[inputPixelCoord]);
     const float depth = depthTexture[inputPixelCoord];
 
     const float3 viewPosition = DepthReprojection(depth, uv, sceneInfoCB.inverseJitteredProjection);

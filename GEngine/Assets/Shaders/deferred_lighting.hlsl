@@ -1,6 +1,7 @@
 #include "Interop/Common.h"
 #include "Interop/DeferredLighting.h"
 #include "Interop/GBuffer.h"
+#include "gbuffer.hlsli"
 #include "light.hlsli"
 #include "math.hlsli"
 #include "root_signature.hlsli"
@@ -34,7 +35,7 @@ void DeferredLightingCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     Surface surface;
     surface.albedo = albedoTexture[pixelCoords];
     surface.alpha = 1.0f;
-    surface.normal = normalize(normalTexture[pixelCoords] * 2.0f - 1.0f);
+    surface.normal = DecodeNormal(normalTexture[pixelCoords]);
     surface.roughness = roughnessMetallic.r;
     surface.metallic = roughnessMetallic.g;
 

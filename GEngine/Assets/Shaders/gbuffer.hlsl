@@ -1,5 +1,6 @@
 #include "Interop/Common.h"
 #include "Interop/GBuffer.h"
+#include "gbuffer.hlsli"
 #include "instance.hlsli"
 #include "material.hlsli"
 #include "math.hlsli"
@@ -54,7 +55,7 @@ GBufferRenderTargets PSMain(PSInput input) {
 
     GBufferRenderTargets output;
     output.Albedo = float4(surface.albedo, surface.alpha);
-    output.Normal = float4(surface.normal * 0.5f + 0.5f, 0.0f);
+    output.Normal = float4(EncodeNormal(surface.normal), 0.0f);
     output.RoughnessMetallic = float2(surface.roughness, surface.metallic);
     const float2 pixelUV = input.position.xy / float2(sceneInfoCB.screenResolution);
     output.MotionVectors = ComputeMotionVector(pixelUV, sceneInfoCB.jitterNDC, input.previousClip);
