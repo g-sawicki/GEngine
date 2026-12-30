@@ -7,14 +7,14 @@
 struct VSInput {
     float3 position : POSITION;
     float3 normal : NORMAL;
-    float3 tangent : TANGENT;
+    float4 tangent : TANGENT;
     float2 uv : TEXCOORD;
 };
 
 struct PSInput {
     float4 position : SV_POSITION;
     float3 normal : TEXCOORD0;
-    float3 tangent : TEXCOORD1;
+    float4 tangent : TEXCOORD1;
     float2 uv : TEXCOORD2;
     float4 previousClip : TEXCOORD3;
 };
@@ -39,7 +39,7 @@ PSInput VSMain(VSInput input, uint instanceId : SV_InstanceID) {
     const float3 worldPos = mul(instanceData.world, float4(input.position, 1.0f));
     output.position = mul(float4(worldPos, 1.0f), sceneInfoCB.jitteredViewProjection);
     output.normal = normalize(mul(instanceData.normal, float4(input.normal, 0.0f)));
-    output.tangent = normalize(mul(instanceData.world, float4(input.tangent, 0.0f)));
+    output.tangent = float4(normalize(mul(instanceData.world, float4(input.tangent.xyz, 0.0f))), input.tangent.w);
     output.uv = input.uv;
     const float3 previousWorldPos = mul(instanceData.previousWorld, float4(input.position, 1.0f));
     output.previousClip = mul(float4(previousWorldPos, 1.0f), sceneInfoCB.previousViewProjection);
@@ -63,12 +63,7 @@ GBufferRenderTargets PSMain(PSInput input) {
     float2 roughnessMetallic = roughnessMetallicTexture.Sample(anisotropicWrapSampler, input.uv).gb;
     roughnessMetallic *= float2(materialData.RoughnessFactor, materialData.MetallicFactor);
 
-    const float3 N = normalize(input.normal);
-    const float3 T = normalize(input.tangent - dot(input.tangent, N) * N);
-    const float3 B = cross(N, T);
-    const float3x3 TBN = float3x3(T, B, N);
-
-    const float3 normal = normalize(mul(normalTS, TBN));
+    const float3 normal = TangentToWorldNormal(normalTS, input.normal, input.tangent);
 
     GBufferRenderTargets output;
     output.Albedo = albedo;

@@ -2,19 +2,20 @@
 #include "Interop/ForwardLighting.h"
 #include "Interop/Material.h"
 #include "light.hlsli"
+#include "math.hlsli"
 #include "root_signature.hlsli"
 
 struct VSInput {
     float3 position : POSITION;
     float3 normal : NORMAL;
-    float3 tangent : TANGENT;
+    float4 tangent : TANGENT;
     float2 uv : TEXCOORD;
 };
 
 struct PSInput {
     float4 position : SV_POSITION;
     float3 normal : TEXCOORD0;
-    float3 tangent : TEXCOORD1;
+    float4 tangent : TEXCOORD1;
     float2 uv : TEXCOORD2;
     float3 worldPos : TEXCOORD3;
 };
@@ -35,7 +36,7 @@ PSInput VSMain(VSInput input, uint instanceId : SV_InstanceID) {
     output.position = mul(float4(worldPos, 1.0f), sceneInfoCB.jitteredViewProjection);
     output.uv = input.uv;
     output.worldPos = worldPos;
-    output.tangent = normalize(mul(instanceData.world, float4(input.tangent, 0.0f)));
+    output.tangent = float4(normalize(mul(instanceData.world, float4(input.tangent.xyz, 0.0f))), input.tangent.w);
     output.normal = normalize(mul(instanceData.normal, float4(input.normal, 0.0f)));
     return output;
 }
@@ -58,12 +59,7 @@ float4 PSMain(PSInput input) : SV_TARGET {
     float2 roughnessMetallic = roughnessMetallicTexture.Sample(anisotropicWrapSampler, input.uv).gb;
     roughnessMetallic *= float2(materialData.RoughnessFactor, materialData.MetallicFactor);
 
-    const float3 N = normalize(input.normal);
-    const float3 T = normalize(input.tangent - dot(input.tangent, N) * N);
-    const float3 B = cross(N, T);
-    const float3x3 TBN = float3x3(T, B, N);
-
-    const float3 normal = normalize(mul(normalTS, TBN));
+    const float3 normal = TangentToWorldNormal(normalTS, input.normal, input.tangent);
     const float3 V = normalize(sceneInfoCB.cameraPosition - input.worldPos);
 
     Material material;

@@ -33,6 +33,13 @@ float2 ComputeMotionVector(float2 pixelUV, float2 jitterNDC, float4 previousClip
     return NDCToUV(currentNDC) - NDCToUV(previousNDC);
 }
 
+float3 TangentToWorldNormal(float3 normalTS, float3 normal, float4 tangent) {
+    const float3 N = normalize(normal);
+    const float3 T = normalize(tangent.xyz - dot(tangent.xyz, N) * N);
+    const float3 B = cross(N, T) * tangent.w;
+    return normalize(mul(normalTS, float3x3(T, B, N)));
+}
+
 float RadicalInverse_VdC(uint bits) {
     bits = reversebits(bits);
     return float(bits) * 2.3283064365386963e-10f; // 1 / 2^32

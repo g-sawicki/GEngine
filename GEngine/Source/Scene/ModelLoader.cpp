@@ -40,8 +40,9 @@ std::expected<Model, std::string> ModelLoader::Load() {
 
     Assimp::Importer importer{};
 
-    m_Scene = importer.ReadFile(m_ModelPath.string(), aiProcess_Triangulate | aiProcess_ConvertToLeftHanded |
-                                                          aiProcess_CalcTangentSpace | aiProcess_GenSmoothNormals);
+    m_Scene = importer.ReadFile(m_ModelPath.string(), aiProcess_Triangulate | aiProcess_MakeLeftHanded |
+                                                          aiProcess_FlipWindingOrder | aiProcess_CalcTangentSpace |
+                                                          aiProcess_GenSmoothNormals);
     if (m_Scene == nullptr)
         return std::unexpected(std::string(importer.GetErrorString()));
 
@@ -97,13 +98,16 @@ void ModelLoader::ProcessMesh(aiMesh* mesh, const aiMatrix4x4& transform) {
         if (mesh->mTangents) {
             aiVector3D tangent = mesh->mTangents[i];
             tangent *= tangentTransform;
-            tangent.Normalize();
-            vertex.Tangent = {tangent.x, tangent.y, tangent.z};
+            aiVector3D bitangent = -mesh->mBitangents[i];
+            bitangent *= tangentTransform;
+            vertex.Tangent = PackTangent(DirectX::XMLoadFloat3(&vertex.Normal),
+                                         DirectX::XMVectorSet(tangent.x, tangent.y, tangent.z, 0.0f),
+                                         DirectX::XMVectorSet(bitangent.x, bitangent.y, bitangent.z, 0.0f));
         }
 
         if (mesh->mTextureCoords[0]) {
             vertex.UV = {static_cast<float>(mesh->mTextureCoords[0][i].x),
-                         static_cast<float>(mesh->mTextureCoords[0][i].y)};
+                         1.0f - static_cast<float>(mesh->mTextureCoords[0][i].y)};
         }
     }
 

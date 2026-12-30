@@ -15,9 +15,18 @@ namespace GEngine {
 struct Vertex {
     DirectX::XMFLOAT3 Position{};
     DirectX::XMFLOAT3 Normal{};
-    DirectX::XMFLOAT3 Tangent{};
+    DirectX::XMFLOAT4 Tangent{}; // w: bitangent sign
     DirectX::XMFLOAT2 UV{};
 };
+
+[[nodiscard]] inline DirectX::XMFLOAT4 XM_CALLCONV PackTangent(DirectX::FXMVECTOR normal, DirectX::FXMVECTOR tangent,
+                                                               DirectX::FXMVECTOR bitangent) noexcept {
+    using namespace DirectX;
+    const float handedness = XMVectorGetX(XMVector3Dot(XMVector3Cross(normal, tangent), bitangent));
+    XMFLOAT4 packed;
+    XMStoreFloat4(&packed, XMVectorSetW(XMVector3Normalize(tangent), handedness < 0.0f ? -1.0f : 1.0f));
+    return packed;
+}
 
 // Texture
 struct TextureSource {

@@ -11,23 +11,26 @@ namespace GEngine::MeshFactory {
 namespace {
 
 void ComputeTangents(Mesh& mesh) {
-    std::vector<std::array<float, 3>> accumulated(mesh.Vertices.size(), {0.0f, 0.0f, 0.0f});
+    using namespace DirectX;
+
+    struct TangentFrame {
+        XMVECTOR Tangent = XMVectorZero();
+        XMVECTOR Bitangent = XMVectorZero();
+    };
+    std::vector<TangentFrame> accumulated(mesh.Vertices.size());
 
     for (size_t i = 0; i + 2 < mesh.Indices.size(); i += 3) {
         const uint32_t i0 = mesh.Indices[i];
         const uint32_t i1 = mesh.Indices[i + 1];
         const uint32_t i2 = mesh.Indices[i + 2];
 
-        const auto& p0 = mesh.Vertices[i0].Position;
-        const auto& p1 = mesh.Vertices[i1].Position;
-        const auto& p2 = mesh.Vertices[i2].Position;
+        const XMVECTOR p0 = XMLoadFloat3(&mesh.Vertices[i0].Position);
+        const XMVECTOR edge1 = XMLoadFloat3(&mesh.Vertices[i1].Position) - p0;
+        const XMVECTOR edge2 = XMLoadFloat3(&mesh.Vertices[i2].Position) - p0;
 
         const auto& uv0 = mesh.Vertices[i0].UV;
         const auto& uv1 = mesh.Vertices[i1].UV;
         const auto& uv2 = mesh.Vertices[i2].UV;
-
-        const std::array<float, 3> edge1{p1.x - p0.x, p1.y - p0.y, p1.z - p0.z};
-        const std::array<float, 3> edge2{p2.x - p0.x, p2.y - p0.y, p2.z - p0.z};
 
         const float duv1x = uv1.x - uv0.x;
         const float duv1y = uv1.y - uv0.y;
@@ -38,27 +41,18 @@ void ComputeTangents(Mesh& mesh) {
         if (std::abs(determinant) < 1e-7f)
             continue;
 
-        const float f = 1.0f / determinant;
-        const std::array<float, 3> tangent{
-            f * (duv2y * edge1[0] - duv1y * edge2[0]),
-            f * (duv2y * edge1[1] - duv1y * edge2[1]),
-            f * (duv2y * edge1[2] - duv1y * edge2[2]),
-        };
+        const XMVECTOR tangent = (duv2y * edge1 - duv1y * edge2) / determinant;
+        const XMVECTOR bitangent = (duv2x * edge1 - duv1x * edge2) / determinant;
 
         for (const uint32_t index : {i0, i1, i2}) {
-            accumulated[index][0] += tangent[0];
-            accumulated[index][1] += tangent[1];
-            accumulated[index][2] += tangent[2];
+            accumulated[index].Tangent += tangent;
+            accumulated[index].Bitangent += bitangent;
         }
     }
 
     for (size_t i = 0; i < mesh.Vertices.size(); ++i) {
-        const float length = std::sqrt(accumulated[i][0] * accumulated[i][0] + accumulated[i][1] * accumulated[i][1] +
-                                       accumulated[i][2] * accumulated[i][2]);
-        if (length > 1e-7f) {
-            mesh.Vertices[i].Tangent = {accumulated[i][0] / length, accumulated[i][1] / length,
-                                        accumulated[i][2] / length};
-        }
+        Vertex& vertex = mesh.Vertices[i];
+        vertex.Tangent = PackTangent(XMLoadFloat3(&vertex.Normal), accumulated[i].Tangent, accumulated[i].Bitangent);
     }
 }
 
