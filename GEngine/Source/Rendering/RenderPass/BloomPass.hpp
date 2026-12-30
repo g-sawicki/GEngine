@@ -8,6 +8,7 @@ namespace GEngine {
 class Buffer;
 class CommandList;
 class Device;
+class Texture;
 } // namespace GEngine
 
 namespace GEngine::RenderPass {
@@ -18,15 +19,21 @@ struct BloomSettings {
     BlurKernel Blur{{.Radius = 4, .Sigma = 1.75f}};
 };
 
+struct BloomInputs {
+    const Texture& Input;
+    const Texture& Output;
+    const Buffer& SceneInfoCB;
+    D3D12_GPU_VIRTUAL_ADDRESS BlurWeights;
+    bool Horizontal;
+};
+
 class BloomPass {
   public:
     explicit BloomPass(Device& device);
 
     GE_NO_COPY_NO_MOVE(BloomPass)
 
-    void Dispatch(CommandList& commandList, uint32_t inputSrvIndex, uint32_t outputUavIndex, bool horizontal,
-                  const Buffer& sceneInfoBuffer, uint32_t width, uint32_t height, D3D12_GPU_VIRTUAL_ADDRESS blurWeights,
-                  const BloomSettings& settings);
+    void Dispatch(CommandList& commandList, const BloomInputs& inputs, const BloomSettings& settings);
 
   private:
     PipelineState m_PipelineState;

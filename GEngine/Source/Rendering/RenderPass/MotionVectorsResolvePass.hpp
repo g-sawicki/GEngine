@@ -3,15 +3,20 @@
 #include "Core/Utility/Defines.hpp"
 #include "Graphics/D3D12/PipelineState.hpp"
 
-#include <cstdint>
-
 namespace GEngine {
 class Buffer;
 class CommandList;
 class Device;
+class Texture;
 } // namespace GEngine
 
 namespace GEngine::RenderPass {
+
+struct MotionVectorsResolveInputs {
+    const Texture& Depth;
+    const Texture& MotionVectors;
+    const Buffer& SceneInfoCB;
+};
 
 class MotionVectorsResolvePass {
   public:
@@ -19,8 +24,7 @@ class MotionVectorsResolvePass {
 
     GE_NO_COPY_NO_MOVE(MotionVectorsResolvePass)
 
-    void Dispatch(CommandList& commandList, uint32_t depthSrvIndex, uint32_t motionVectorsUavIndex,
-                  const Buffer& sceneInfoCB, uint32_t width, uint32_t height);
+    void Dispatch(CommandList& commandList, const MotionVectorsResolveInputs& inputs);
 
   private:
     PipelineState m_PipelineState;

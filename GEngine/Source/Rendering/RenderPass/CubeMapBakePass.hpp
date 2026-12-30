@@ -15,21 +15,25 @@ struct MeshGPU;
 
 namespace GEngine::RenderPass {
 
+struct CubeMapBakeInputs {
+    const Texture& Input;
+    const Texture& Output;
+    const Buffer& CubeFaceCameraCB;
+    const MeshGPU& CubeMesh;
+};
+
 class CubeMapBakePass {
   public:
     CubeMapBakePass(Device& device, DXGI_FORMAT outputFormat);
 
     GE_NO_COPY_NO_MOVE(CubeMapBakePass)
 
-    void EquirectangularToCube(CommandList& commandList, const Texture& cubeMapTexture, uint32_t panoramaSrvIndex,
-                               Buffer& cubeFaceCameraBuffer, const MeshGPU& cubeMesh);
+    void EquirectangularToCube(CommandList& commandList, const CubeMapBakeInputs& inputs);
 
-    void ConvolveIrradiance(CommandList& commandList, const Texture& irradianceTexture, uint32_t cubeMapSrvIndex,
-                            Buffer& cubeFaceCameraBuffer, const MeshGPU& cubeMesh);
+    void ConvolveIrradiance(CommandList& commandList, const CubeMapBakeInputs& inputs);
 
   private:
-    void RenderCubeFaces(CommandList& commandList, PipelineState& pipelineState, const Texture& targetTexture,
-                         uint32_t inputSrvIndex, const Buffer& cubeFaceCameraBuffer, const MeshGPU& cubeMesh);
+    void RenderCubeFaces(CommandList& commandList, const PipelineState& pipelineState, const CubeMapBakeInputs& inputs);
 
     static PipelineState CreatePipelineState(Device& device, const std::filesystem::path& vertexShaderPath,
                                              const std::filesystem::path& pixelShaderPath, DXGI_FORMAT outputFormat);

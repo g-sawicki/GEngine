@@ -431,8 +431,13 @@ void Renderer::RenderShadowMap(FrameResource& frame) {
     TransitionResource(cmdList, m_ShadowMapTexture.GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
                        D3D12_RESOURCE_STATE_DEPTH_WRITE);
 
-    m_ShadowPass.OnRender(frame.GraphicsCommandList, m_ShadowMapTexture, frame.CascadedShadowMapsDataConstantBuffer,
-                          frame.SceneInfoConstantBuffer, cascadeBatches);
+    const RenderPass::ShadowInputs inputs{
+        .ShadowMap = m_ShadowMapTexture,
+        .SceneInfoCB = frame.SceneInfoConstantBuffer,
+        .CascadedShadowMapsDataCB = frame.CascadedShadowMapsDataConstantBuffer,
+        .CascadeBatches = cascadeBatches,
+    };
+    m_ShadowPass.Render(frame.GraphicsCommandList, inputs);
 }
 
 void Renderer::RenderForward(FrameResource& frame) {
@@ -442,9 +447,15 @@ void Renderer::RenderForward(FrameResource& frame) {
                        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     TransitionResource(cmdList, m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
                        D3D12_RESOURCE_STATE_RENDER_TARGET);
-    m_ForwardLightingPass.OnRender(frame.GraphicsCommandList, m_HdrTexture, m_DepthTexture, m_ShadowMapTexture,
-                                   frame.SceneInfoConstantBuffer, frame.CascadedShadowMapsDataConstantBuffer,
-                                   m_RenderLists.CameraBatches);
+    const RenderPass::ForwardLightingInputs inputs{
+        .ShadowMap = m_ShadowMapTexture,
+        .Color = m_HdrTexture,
+        .Depth = m_DepthTexture,
+        .SceneInfoCB = frame.SceneInfoConstantBuffer,
+        .CascadedShadowMapsDataCB = frame.CascadedShadowMapsDataConstantBuffer,
+        .Batches = m_RenderLists.CameraBatches,
+    };
+    m_ForwardLightingPass.Render(frame.GraphicsCommandList, inputs);
 }
 
 void Renderer::RenderDeferred(FrameResource& frame) {
@@ -473,8 +484,13 @@ void Renderer::RenderGBuffer(FrameResource& frame) {
     };
     cmdList->ResourceBarrier(static_cast<UINT>(std::size(beforeGBuffer)), beforeGBuffer);
 
-    m_GBufferPass.OnRender(frame.GraphicsCommandList, m_GBufferTextures, m_DepthTexture, frame.SceneInfoConstantBuffer,
-                           m_RenderLists.CameraBatches);
+    const RenderPass::GBufferInputs gBufferInputs{
+        .GBuffer = m_GBufferTextures,
+        .Depth = m_DepthTexture,
+        .SceneInfoCB = frame.SceneInfoConstantBuffer,
+        .Batches = m_RenderLists.CameraBatches,
+    };
+    m_GBufferPass.Render(frame.GraphicsCommandList, gBufferInputs);
 
     const Barrier afterGBuffer[]{
         Barrier::Transition(albedo, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
@@ -488,9 +504,12 @@ void Renderer::RenderGBuffer(FrameResource& frame) {
     };
     cmdList->ResourceBarrier(static_cast<UINT>(std::size(afterGBuffer)), afterGBuffer);
 
-    m_MotionVectorsResolvePass.Dispatch(frame.GraphicsCommandList, m_DepthTexture.GetSrvIndex(),
-                                        motionVectors.GetUavIndex(), frame.SceneInfoConstantBuffer,
-                                        m_SwapChain.GetWidth(), m_SwapChain.GetHeight());
+    const RenderPass::MotionVectorsResolveInputs motionVectorsInputs{
+        .Depth = m_DepthTexture,
+        .MotionVectors = motionVectors,
+        .SceneInfoCB = frame.SceneInfoConstantBuffer,
+    };
+    m_MotionVectorsResolvePass.Dispatch(frame.GraphicsCommandList, motionVectorsInputs);
 
     TransitionResource(cmdList, motionVectors.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                        D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
@@ -501,9 +520,13 @@ void Renderer::RenderAmbientOcclusion(FrameResource& frame) {
 
     TransitionResource(cmdList, m_AmbientOcclusionTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
                        D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-    m_SSAOPass.Dispatch(frame.GraphicsCommandList, m_GBufferTextures[RenderPass::GBufferTarget::Normal].GetSrvIndex(),
-                        m_DepthTexture.GetSrvIndex(), m_AmbientOcclusionTexture, frame.SceneInfoConstantBuffer,
-                        m_Settings.SSAO);
+    const RenderPass::SSAOInputs ssaoInputs{
+        .Normal = m_GBufferTextures[RenderPass::GBufferTarget::Normal],
+        .Depth = m_DepthTexture,
+        .Output = m_AmbientOcclusionTexture,
+        .SceneInfoCB = frame.SceneInfoConstantBuffer,
+    };
+    m_SSAOPass.Dispatch(frame.GraphicsCommandList, ssaoInputs, m_Settings.SSAO);
     TransitionResource(cmdList, m_AmbientOcclusionTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                        D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
@@ -512,16 +535,24 @@ void Renderer::RenderAmbientOcclusion(FrameResource& frame) {
 
     TransitionResource(cmdList, m_BlurredAmbientOcclusionTexture.GetResource(),
                        D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-    m_BlurPass.Dispatch(frame.GraphicsCommandList, m_AmbientOcclusionTexture.GetSrvIndex(),
-                        m_BlurredAmbientOcclusionTexture, true, frame.SceneInfoConstantBuffer, blurWeights,
-                        m_Settings.SSAO.Blur.GetRadius());
+    const RenderPass::BlurInputs horizontalInputs{
+        .Input = m_AmbientOcclusionTexture,
+        .Output = m_BlurredAmbientOcclusionTexture,
+        .BlurWeights = blurWeights,
+        .Horizontal = true,
+    };
+    m_BlurPass.Dispatch(frame.GraphicsCommandList, horizontalInputs, m_Settings.SSAO.Blur);
     TransitionResource(cmdList, m_BlurredAmbientOcclusionTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                        D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     TransitionResource(cmdList, m_AmbientOcclusionTexture.GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
                        D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-    m_BlurPass.Dispatch(frame.GraphicsCommandList, m_BlurredAmbientOcclusionTexture.GetSrvIndex(),
-                        m_AmbientOcclusionTexture, false, frame.SceneInfoConstantBuffer, blurWeights,
-                        m_Settings.SSAO.Blur.GetRadius());
+    const RenderPass::BlurInputs verticalInputs{
+        .Input = m_BlurredAmbientOcclusionTexture,
+        .Output = m_AmbientOcclusionTexture,
+        .BlurWeights = blurWeights,
+        .Horizontal = false,
+    };
+    m_BlurPass.Dispatch(frame.GraphicsCommandList, verticalInputs, m_Settings.SSAO.Blur);
     TransitionResource(cmdList, m_AmbientOcclusionTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                        D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 }
@@ -541,17 +572,17 @@ void Renderer::RenderDeferredLighting(FrameResource& frame) {
     cmdList->ResourceBarrier(static_cast<UINT>(std::size(beforeLighting)), beforeLighting);
 
     const RenderPass::DeferredLightingInputs inputs{
-        .AlbedoSrvIndex = m_GBufferTextures[GBufferTarget::Albedo].GetSrvIndex(),
-        .NormalSrvIndex = m_GBufferTextures[GBufferTarget::Normal].GetSrvIndex(),
-        .RoughnessMetallicSrvIndex = m_GBufferTextures[GBufferTarget::RoughnessMetallic].GetSrvIndex(),
-        .AmbientOcclusionSrvIndex = m_AmbientOcclusionTexture.GetSrvIndex(),
-        .DepthSrvIndex = m_DepthTexture.GetSrvIndex(),
-        .ShadowMapSrvIndex = m_ShadowMapTexture.GetSrvIndex(),
-        .HdrUavIndex = m_HdrTexture.GetUavIndex(),
+        .Albedo = m_GBufferTextures[GBufferTarget::Albedo],
+        .Normal = m_GBufferTextures[GBufferTarget::Normal],
+        .RoughnessMetallic = m_GBufferTextures[GBufferTarget::RoughnessMetallic],
+        .AmbientOcclusion = m_AmbientOcclusionTexture,
+        .Depth = m_DepthTexture,
+        .ShadowMap = m_ShadowMapTexture,
+        .Output = m_HdrTexture,
+        .SceneInfoCB = frame.SceneInfoConstantBuffer,
+        .CascadedShadowMapsDataCB = frame.CascadedShadowMapsDataConstantBuffer,
     };
-    m_DeferredLightingPass.Dispatch(frame.GraphicsCommandList, inputs, frame.SceneInfoConstantBuffer,
-                                    frame.CascadedShadowMapsDataConstantBuffer, m_SwapChain.GetWidth(),
-                                    m_SwapChain.GetHeight());
+    m_DeferredLightingPass.Dispatch(frame.GraphicsCommandList, inputs);
 
     TransitionResource(cmdList, m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                        D3D12_RESOURCE_STATE_RENDER_TARGET);
@@ -589,13 +620,14 @@ void Renderer::ResolveTAA(FrameResource& frame) {
                        D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
     const RenderPass::TAAResolveInputs inputs{
-        .CurrentSrvIndex = m_HdrTexture.GetSrvIndex(),
-        .HistorySrvIndex = previousHistory.GetSrvIndex(),
-        .MotionVectorsSrvIndex = m_GBufferTextures[RenderPass::GBufferTarget::MotionVectors].GetSrvIndex(),
-        .OutputUavIndex = currentHistory.GetUavIndex(),
+        .Current = m_HdrTexture,
+        .History = previousHistory,
+        .MotionVectors = m_GBufferTextures[RenderPass::GBufferTarget::MotionVectors],
+        .Output = currentHistory,
+        .SceneInfoCB = frame.SceneInfoConstantBuffer,
+        .HistoryValid = m_TAAHistoryValid,
     };
-    m_TAAResolvePass.Dispatch(frame.GraphicsCommandList, inputs, frame.SceneInfoConstantBuffer, m_SwapChain.GetWidth(),
-                              m_SwapChain.GetHeight(), m_Settings.AntiAliasing.Taa.BlendFactor, m_TAAHistoryValid);
+    m_TAAResolvePass.Dispatch(frame.GraphicsCommandList, inputs, m_Settings.AntiAliasing.Taa);
     m_TAAHistoryValid = true;
 
     const Barrier beforeCopy[]{
@@ -627,9 +659,14 @@ void Renderer::RenderBloom(FrameResource& frame) {
         UploadConstants(frame.TransientLinearAllocator, m_Settings.Bloom.Blur.GetWeights());
 
     // Bloom horizontal pass, writing to the bloom texture
-    m_BloomPass.Dispatch(frame.GraphicsCommandList, m_HdrTexture.GetSrvIndex(), m_BloomTexture.GetUavIndex(), true,
-                         frame.SceneInfoConstantBuffer, m_SwapChain.GetWidth(), m_SwapChain.GetHeight(), blurWeights,
-                         m_Settings.Bloom);
+    const RenderPass::BloomInputs horizontalInputs{
+        .Input = m_HdrTexture,
+        .Output = m_BloomTexture,
+        .SceneInfoCB = frame.SceneInfoConstantBuffer,
+        .BlurWeights = blurWeights,
+        .Horizontal = true,
+    };
+    m_BloomPass.Dispatch(frame.GraphicsCommandList, horizontalInputs, m_Settings.Bloom);
 
     TransitionResource(cmdList, m_BloomTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                        D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
@@ -637,9 +674,14 @@ void Renderer::RenderBloom(FrameResource& frame) {
                        D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
     // Bloom vertical pass, writing directly to the HDR texture
-    m_BloomPass.Dispatch(frame.GraphicsCommandList, m_BloomTexture.GetSrvIndex(), m_HdrTexture.GetUavIndex(), false,
-                         frame.SceneInfoConstantBuffer, m_SwapChain.GetWidth(), m_SwapChain.GetHeight(), blurWeights,
-                         m_Settings.Bloom);
+    const RenderPass::BloomInputs verticalInputs{
+        .Input = m_BloomTexture,
+        .Output = m_HdrTexture,
+        .SceneInfoCB = frame.SceneInfoConstantBuffer,
+        .BlurWeights = blurWeights,
+        .Horizontal = false,
+    };
+    m_BloomPass.Dispatch(frame.GraphicsCommandList, verticalInputs, m_Settings.Bloom);
 
     TransitionResource(cmdList, m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                        D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
@@ -658,17 +700,23 @@ void Renderer::ToneMap(FrameResource& frame) {
     }
 
     const Texture& toneMapTarget = fxaaEnabled ? m_LdrTexture : m_PresentTarget;
-    m_ToneMapPass.Dispatch(frame.GraphicsCommandList, m_HdrTexture.GetSrvIndex(), toneMapTarget.GetUavIndex(),
-                           frame.SceneInfoConstantBuffer, m_SwapChain.GetWidth(), m_SwapChain.GetHeight(),
-                           m_Settings.ToneMapping);
+    const RenderPass::ToneMapInputs toneMapInputs{
+        .Input = m_HdrTexture,
+        .Output = toneMapTarget,
+        .SceneInfoCB = frame.SceneInfoConstantBuffer,
+    };
+    m_ToneMapPass.Dispatch(frame.GraphicsCommandList, toneMapInputs, m_Settings.ToneMapping);
 
     if (fxaaEnabled) {
         TransitionResource(cmdList, m_LdrTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
-        m_FxaaPass.Dispatch(frame.GraphicsCommandList, m_LdrTexture.GetSrvIndex(), m_PresentTarget.GetUavIndex(),
-                            frame.SceneInfoConstantBuffer, m_SwapChain.GetWidth(), m_SwapChain.GetHeight(),
-                            m_Settings.AntiAliasing.Fxaa);
+        const RenderPass::FxaaInputs fxaaInputs{
+            .Input = m_LdrTexture,
+            .Output = m_PresentTarget,
+            .SceneInfoCB = frame.SceneInfoConstantBuffer,
+        };
+        m_FxaaPass.Dispatch(frame.GraphicsCommandList, fxaaInputs, m_Settings.AntiAliasing.Fxaa);
     }
 }
 

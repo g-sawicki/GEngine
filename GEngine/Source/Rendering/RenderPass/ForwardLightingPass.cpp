@@ -40,28 +40,25 @@ PipelineState ForwardLightingPass::CreatePipelineState(Device& device, DXGI_FORM
     return PipelineState(device, psoDesc);
 }
 
-void ForwardLightingPass::OnRender(CommandList& commandList, const Texture& colorTexture, const Texture& depthTexture,
-                                   const Texture& shadowMapTexture, const Buffer& sceneInfoCB,
-                                   const Buffer& cascadedShadowMapsDataCB, std::span<const MeshBatch> batches) {
-
+void ForwardLightingPass::Render(CommandList& commandList, const ForwardLightingInputs& inputs) {
     auto* cmdList = commandList.GetHandle();
-    cmdList->ClearRenderTargetView(colorTexture.GetRtvHandle(), colorTexture.GetDesc().ClearValue.Color, 0, nullptr);
-    cmdList->ClearDepthStencilView(depthTexture.GetDsvHandle(), D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
+    cmdList->ClearRenderTargetView(inputs.Color.GetRtvHandle(), inputs.Color.GetDesc().ClearValue.Color, 0, nullptr);
+    cmdList->ClearDepthStencilView(inputs.Depth.GetDsvHandle(), D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
 
-    SetViewportAndScissor(commandList, colorTexture.GetDesc().Width, colorTexture.GetDesc().Height);
+    SetViewportAndScissor(commandList, inputs.Color.GetDesc().Width, inputs.Color.GetDesc().Height);
 
-    const D3D12_CPU_DESCRIPTOR_HANDLE colorRtv = colorTexture.GetRtvHandle();
-    const D3D12_CPU_DESCRIPTOR_HANDLE depthDsv = depthTexture.GetDsvHandle();
+    const D3D12_CPU_DESCRIPTOR_HANDLE colorRtv = inputs.Color.GetRtvHandle();
+    const D3D12_CPU_DESCRIPTOR_HANDLE depthDsv = inputs.Depth.GetDsvHandle();
     cmdList->OMSetRenderTargets(1, &colorRtv, FALSE, &depthDsv);
     cmdList->SetPipelineState(m_PipelineState.Get());
 
-    cmdList->SetGraphicsRootConstantBufferView(1, sceneInfoCB.GetGPUVirtualAddress());
-    cmdList->SetGraphicsRootConstantBufferView(2, cascadedShadowMapsDataCB.GetGPUVirtualAddress());
+    cmdList->SetGraphicsRootConstantBufferView(1, inputs.SceneInfoCB.GetGPUVirtualAddress());
+    cmdList->SetGraphicsRootConstantBufferView(2, inputs.CascadedShadowMapsDataCB.GetGPUVirtualAddress());
 
     ForwardLightingConstants constants{
-        .ShadowIndex = shadowMapTexture.GetSrvIndex(),
+        .ShadowIndex = inputs.ShadowMap.GetSrvIndex(),
     };
-    for (const MeshBatch& batch : batches) {
+    for (const MeshBatch& batch : inputs.Batches) {
         constants.MaterialIndex = batch.MaterialIndex;
         constants.InstanceDataStart = batch.InstanceStart;
         cmdList->SetGraphicsRoot32BitConstants(0, RootConstantCount<ForwardLightingConstants>, &constants, 0);

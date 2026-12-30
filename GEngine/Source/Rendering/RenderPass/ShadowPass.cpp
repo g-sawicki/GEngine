@@ -48,23 +48,22 @@ PipelineState ShadowPass::CreatePipelineState(Device& device, DXGI_FORMAT depthF
     return PipelineState(device, psoDesc);
 }
 
-void ShadowPass::OnRender(CommandList& commandList, Texture& shadowMapTexture, const Buffer& cascadedShadowMapsDataCB,
-                          const Buffer& sceneInfoCB, std::span<const std::vector<MeshBatch>> cascadeBatches) {
+void ShadowPass::Render(CommandList& commandList, const ShadowInputs& inputs) {
     auto* cmdList = commandList.GetHandle();
 
-    SetViewportAndScissor(commandList, shadowMapTexture.GetDesc().Width, shadowMapTexture.GetDesc().Height);
+    SetViewportAndScissor(commandList, inputs.ShadowMap.GetDesc().Width, inputs.ShadowMap.GetDesc().Height);
 
-    cmdList->SetGraphicsRootConstantBufferView(1, sceneInfoCB.GetGPUVirtualAddress());
-    cmdList->SetGraphicsRootConstantBufferView(2, cascadedShadowMapsDataCB.GetGPUVirtualAddress());
+    cmdList->SetGraphicsRootConstantBufferView(1, inputs.SceneInfoCB.GetGPUVirtualAddress());
+    cmdList->SetGraphicsRootConstantBufferView(2, inputs.CascadedShadowMapsDataCB.GetGPUVirtualAddress());
 
-    for (uint32_t cascadeIndex{}; cascadeIndex < cascadeBatches.size(); ++cascadeIndex) {
+    for (uint32_t cascadeIndex{}; cascadeIndex < inputs.CascadeBatches.size(); ++cascadeIndex) {
         const auto dsvIndex = static_cast<uint16_t>(cascadeIndex);
-        const D3D12_CPU_DESCRIPTOR_HANDLE depthDsv = shadowMapTexture.GetDsvHandle(dsvIndex);
+        const D3D12_CPU_DESCRIPTOR_HANDLE depthDsv = inputs.ShadowMap.GetDsvHandle(dsvIndex);
         cmdList->OMSetRenderTargets(0, nullptr, FALSE, &depthDsv);
-        const D3D12_CLEAR_VALUE& clearValue = shadowMapTexture.GetDesc().ClearValue;
+        const D3D12_CLEAR_VALUE& clearValue = inputs.ShadowMap.GetDesc().ClearValue;
         cmdList->ClearDepthStencilView(depthDsv, D3D12_CLEAR_FLAG_DEPTH, clearValue.DepthStencil.Depth,
                                        clearValue.DepthStencil.Stencil, 0, nullptr);
-        for (const MeshBatch& batch : cascadeBatches[cascadeIndex]) {
+        for (const MeshBatch& batch : inputs.CascadeBatches[cascadeIndex]) {
             const ShadowPassConstants constants{
                 .MaterialIndex = batch.MaterialIndex,
                 .InstanceDataStart = batch.InstanceStart,

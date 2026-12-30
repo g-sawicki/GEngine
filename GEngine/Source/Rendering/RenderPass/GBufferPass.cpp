@@ -37,28 +37,27 @@ PipelineState GBufferPass::CreatePipelineState(Device& device, const DXGI_FORMAT
     return PipelineState(device, psoDesc);
 }
 
-void GBufferPass::OnRender(CommandList& commandList, const GBufferTextures& gBufferTextures,
-                           const Texture& depthTexture, const Buffer& sceneInfoCB, std::span<const MeshBatch> batches) {
+void GBufferPass::Render(CommandList& commandList, const GBufferInputs& inputs) {
     auto* cmdList = commandList.GetHandle();
 
     std::array<D3D12_CPU_DESCRIPTOR_HANDLE, kGBufferTargetCount> renderTargetViews{};
     for (size_t i{}; i < kGBufferTargetCount; ++i) {
-        const Texture& target = gBufferTextures.Targets[i];
+        const Texture& target = inputs.GBuffer.Targets[i];
         renderTargetViews[i] = target.GetRtvHandle();
         cmdList->ClearRenderTargetView(renderTargetViews[i], target.GetDesc().ClearValue.Color, 0, nullptr);
     }
-    cmdList->ClearDepthStencilView(depthTexture.GetDsvHandle(), D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
+    cmdList->ClearDepthStencilView(inputs.Depth.GetDsvHandle(), D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
 
-    SetViewportAndScissor(commandList, gBufferTextures[GBufferTarget::Albedo].GetDesc().Width,
-                          gBufferTextures[GBufferTarget::Albedo].GetDesc().Height);
+    SetViewportAndScissor(commandList, inputs.GBuffer[GBufferTarget::Albedo].GetDesc().Width,
+                          inputs.GBuffer[GBufferTarget::Albedo].GetDesc().Height);
 
-    const D3D12_CPU_DESCRIPTOR_HANDLE depthDsv = depthTexture.GetDsvHandle();
+    const D3D12_CPU_DESCRIPTOR_HANDLE depthDsv = inputs.Depth.GetDsvHandle();
     cmdList->OMSetRenderTargets(static_cast<UINT>(renderTargetViews.size()), renderTargetViews.data(), FALSE,
                                 &depthDsv);
 
     cmdList->SetPipelineState(m_PipelineState.Get());
-    cmdList->SetGraphicsRootConstantBufferView(1, sceneInfoCB.GetGPUVirtualAddress());
-    for (const MeshBatch& batch : batches) {
+    cmdList->SetGraphicsRootConstantBufferView(1, inputs.SceneInfoCB.GetGPUVirtualAddress());
+    for (const MeshBatch& batch : inputs.Batches) {
         const GBufferConstants constants{
             .MaterialIndex = batch.MaterialIndex,
             .InstanceDataStart = batch.InstanceStart,

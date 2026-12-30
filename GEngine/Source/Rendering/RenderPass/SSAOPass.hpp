@@ -19,14 +19,20 @@ struct SSAOSettings {
     BlurKernel Blur{{.Radius = 4, .Sigma = 2.0f}};
 };
 
+struct SSAOInputs {
+    const Texture& Normal;
+    const Texture& Depth;
+    const Texture& Output;
+    const Buffer& SceneInfoCB;
+};
+
 class SSAOPass {
   public:
     SSAOPass(Device& device, UploadEngine& uploadEngine);
 
     GE_NO_COPY_NO_MOVE(SSAOPass)
 
-    void Dispatch(CommandList& commandList, uint32_t normalIndex, uint32_t depthIndex,
-                  const Texture& ambientOcclusionTexture, const Buffer& sceneInfoCB, const SSAOSettings& settings);
+    void Dispatch(CommandList& commandList, const SSAOInputs& inputs, const SSAOSettings& settings);
 
   private:
     static Buffer CreateSampleOffsetsBuffer(Device& device);

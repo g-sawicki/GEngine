@@ -156,7 +156,7 @@ void SkyboxRenderer::BakeBRDFLUT(CommandList& commandList) {
     if (m_BRDFLUTBaked)
         return;
 
-    m_BRDFLUTPass.Dispatch(commandList, m_BRDFLUTTexture.GetUavIndex(), kBRDFLUTSize);
+    m_BRDFLUTPass.Dispatch(commandList, m_BRDFLUTTexture);
     TransitionResource(commandList.GetHandle(), m_BRDFLUTTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
@@ -175,21 +175,26 @@ void SkyboxRenderer::BakeEnvironmentMaps(CommandList& commandList) {
     TransitionResource(cmdList, m_CubeMapTexture.GetResource(),
                        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
                        D3D12_RESOURCE_STATE_RENDER_TARGET);
-    m_CubeMapBakePass.EquirectangularToCube(commandList, m_CubeMapTexture, m_PanoramaTexture.GetSrvIndex(),
-                                            m_CubeFaceCameraCB, m_CubeMesh);
+    const RenderPass::CubeMapBakeInputs cubeMapInputs{
+        .Input = m_PanoramaTexture,
+        .Output = m_CubeMapTexture,
+        .CubeFaceCameraCB = m_CubeFaceCameraCB,
+        .CubeMesh = m_CubeMesh,
+    };
+    m_CubeMapBakePass.EquirectangularToCube(commandList, cubeMapInputs);
 
     // Cube map mips
     TransitionResource(cmdList, m_CubeMapTexture.GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
                        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     const uint16_t mipCount = m_CubeMapTexture.GetDesc().MipCount;
-    for (uint16_t mip{1u}; mip < mipCount; ++mip) {
-        TransitionMip(cmdList, m_CubeMapTexture.GetResource(), mip, mipCount,
+    for (uint16_t inputMip{}; inputMip + 1 < mipCount; ++inputMip) {
+        const UINT outputMip = inputMip + 1u;
+        TransitionMip(cmdList, m_CubeMapTexture.GetResource(), outputMip, mipCount,
                       D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
                       D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-        m_GenerateMipsPass.Dispatch(commandList, m_CubeMapTexture.GetCubeFacesSRVIndex(),
-                                    m_CubeMapTexture.GetUavIndex(mip), m_CubeMapTexture.GetDesc().Width >> mip,
-                                    mip - 1);
-        TransitionMip(cmdList, m_CubeMapTexture.GetResource(), mip, mipCount, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+        m_GenerateMipsPass.Dispatch(commandList, {.CubeMap = m_CubeMapTexture, .InputMip = inputMip});
+        TransitionMip(cmdList, m_CubeMapTexture.GetResource(), outputMip, mipCount,
+                      D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                       D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     }
 
@@ -197,8 +202,13 @@ void SkyboxRenderer::BakeEnvironmentMaps(CommandList& commandList) {
     TransitionResource(cmdList, m_IrradianceTexture.GetResource(),
                        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
                        D3D12_RESOURCE_STATE_RENDER_TARGET);
-    m_CubeMapBakePass.ConvolveIrradiance(commandList, m_IrradianceTexture, m_CubeMapTexture.GetSrvIndex(),
-                                         m_CubeFaceCameraCB, m_CubeMesh);
+    const RenderPass::CubeMapBakeInputs irradianceInputs{
+        .Input = m_CubeMapTexture,
+        .Output = m_IrradianceTexture,
+        .CubeFaceCameraCB = m_CubeFaceCameraCB,
+        .CubeMesh = m_CubeMesh,
+    };
+    m_CubeMapBakePass.ConvolveIrradiance(commandList, irradianceInputs);
     TransitionResource(cmdList, m_IrradianceTexture.GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
                        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
@@ -208,9 +218,13 @@ void SkyboxRenderer::BakeEnvironmentMaps(CommandList& commandList) {
                        D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
     for (uint16_t mip{}; mip < kPrefilteredEnvMapMipCount; ++mip) {
         const float roughness = static_cast<float>(mip) / static_cast<float>(kPrefilteredEnvMapMipCount - 1);
-        m_PrefilterEnvMapPass.Dispatch(commandList, m_CubeMapTexture.GetSrvIndex(),
-                                       m_PrefilteredEnvMapTexture.GetUavIndex(mip), kPrefilteredEnvMapSize >> mip,
-                                       roughness);
+        const RenderPass::PrefilterEnvMapInputs inputs{
+            .EnvMap = m_CubeMapTexture,
+            .Output = m_PrefilteredEnvMapTexture,
+            .OutputMip = mip,
+            .Roughness = roughness,
+        };
+        m_PrefilterEnvMapPass.Dispatch(commandList, inputs);
     }
     TransitionResource(cmdList, m_PrefilteredEnvMapTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
@@ -231,12 +245,18 @@ uint32_t SkyboxRenderer::GetBRDFLUTSRVIndex() const noexcept {
 }
 
 void SkyboxRenderer::Render(CommandList& commandList, const Texture& colorTarget, const Texture& depthTarget,
-                            Buffer& sceneInfoCB) {
+                            const Buffer& sceneInfoCB) {
     if (m_CubeMapTexture.GetSrvIndex() == INVALID_BINDLESS_INDEX)
         return;
 
-    m_SkyboxPass.OnRender(commandList, m_CubeMesh, colorTarget, depthTarget, m_CubeMapTexture.GetSrvIndex(),
-                          sceneInfoCB);
+    const RenderPass::SkyboxInputs inputs{
+        .Skybox = m_CubeMapTexture,
+        .Color = colorTarget,
+        .Depth = depthTarget,
+        .SceneInfoCB = sceneInfoCB,
+        .CubeMesh = m_CubeMesh,
+    };
+    m_SkyboxPass.Render(commandList, inputs);
 }
 
 } // namespace GEngine

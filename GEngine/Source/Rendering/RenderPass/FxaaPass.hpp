@@ -7,6 +7,7 @@ namespace GEngine {
 class Buffer;
 class CommandList;
 class Device;
+class Texture;
 } // namespace GEngine
 
 namespace GEngine::RenderPass {
@@ -17,6 +18,12 @@ struct FxaaSettings {
     float EdgeThresholdMin{0.0833f};
 };
 
+struct FxaaInputs {
+    const Texture& Input;
+    const Texture& Output;
+    const Buffer& SceneInfoCB;
+};
+
 /// FXAA 3.11 (quality preset 12). Expects gamma-space LDR input with luma in alpha.
 class FxaaPass {
   public:
@@ -24,8 +31,7 @@ class FxaaPass {
 
     GE_NO_COPY_NO_MOVE(FxaaPass)
 
-    void Dispatch(CommandList& commandList, uint32_t inputSrvIndex, uint32_t outputUavIndex, Buffer& sceneInfoBuffer,
-                  uint32_t width, uint32_t height, const FxaaSettings& settings);
+    void Dispatch(CommandList& commandList, const FxaaInputs& inputs, const FxaaSettings& settings);
 
   private:
     PipelineState m_PipelineState;

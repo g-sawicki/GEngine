@@ -16,14 +16,20 @@ struct MeshBatch;
 
 namespace GEngine::RenderPass {
 
+struct ShadowInputs {
+    const Texture& ShadowMap;
+    const Buffer& SceneInfoCB;
+    const Buffer& CascadedShadowMapsDataCB;
+    std::span<const std::vector<MeshBatch>> CascadeBatches;
+};
+
 class ShadowPass {
   public:
     ShadowPass(Device& device, DXGI_FORMAT depthFormat);
 
     GE_NO_COPY_NO_MOVE(ShadowPass)
 
-    void OnRender(CommandList& commandList, Texture& shadowMapTexture, const Buffer& cascadedShadowMapsDataCB,
-                  const Buffer& sceneInfoCB, std::span<const std::vector<MeshBatch>> cascadeBatches);
+    void Render(CommandList& commandList, const ShadowInputs& inputs);
 
   private:
     static PipelineState CreatePipelineState(Device& device, DXGI_FORMAT depthFormat, bool isAlphaTested);

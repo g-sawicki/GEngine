@@ -13,14 +13,21 @@ struct MeshGPU;
 
 namespace GEngine::RenderPass {
 
+struct SkyboxInputs {
+    const Texture& Skybox;
+    const Texture& Color;
+    const Texture& Depth;
+    const Buffer& SceneInfoCB;
+    const MeshGPU& CubeMesh;
+};
+
 class SkyboxPass {
   public:
     SkyboxPass(Device& device, DXGI_FORMAT colorFormat, DXGI_FORMAT depthFormat);
 
     GE_NO_COPY_NO_MOVE(SkyboxPass)
 
-    void OnRender(CommandList& commandList, const MeshGPU& cubeMesh, const Texture& colorTexture,
-                  const Texture& depthTexture, uint32_t skyboxSrvIndex, Buffer& sceneInfoCB);
+    void Render(CommandList& commandList, const SkyboxInputs& inputs);
 
   private:
     static PipelineState CreatePipelineState(Device& device, DXGI_FORMAT colorFormat, DXGI_FORMAT depthFormat);

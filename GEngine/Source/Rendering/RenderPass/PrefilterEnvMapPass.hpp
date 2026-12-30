@@ -8,9 +8,17 @@
 namespace GEngine {
 class CommandList;
 class Device;
+class Texture;
 } // namespace GEngine
 
 namespace GEngine::RenderPass {
+
+struct PrefilterEnvMapInputs {
+    const Texture& EnvMap;
+    const Texture& Output;
+    uint16_t OutputMip;
+    float Roughness;
+};
 
 class PrefilterEnvMapPass {
   public:
@@ -18,8 +26,7 @@ class PrefilterEnvMapPass {
 
     GE_NO_COPY_NO_MOVE(PrefilterEnvMapPass)
 
-    void Dispatch(CommandList& commandList, uint32_t envMapSrvIndex, uint32_t outputUavIndex, uint32_t outputSize,
-                  float roughness);
+    void Dispatch(CommandList& commandList, const PrefilterEnvMapInputs& inputs);
 
   private:
     PipelineState m_PipelineState;

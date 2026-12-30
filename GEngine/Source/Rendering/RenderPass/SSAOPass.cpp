@@ -72,25 +72,23 @@ Texture SSAOPass::CreateRandomVectorTexture(Device& device, UploadEngine& upload
     return texture;
 }
 
-void SSAOPass::Dispatch(CommandList& commandList, uint32_t normalIndex, uint32_t depthIndex,
-                        const Texture& ambientOcclusionTexture, const Buffer& sceneInfoCB,
-                        const SSAOSettings& settings) {
+void SSAOPass::Dispatch(CommandList& commandList, const SSAOInputs& inputs, const SSAOSettings& settings) {
     auto* cmdList = commandList.GetHandle();
 
-    SSAOConstants constants{
-        .NormalIndex = normalIndex,
-        .DepthIndex = depthIndex,
+    const SSAOConstants constants{
+        .NormalIndex = inputs.Normal.GetSrvIndex(),
+        .DepthIndex = inputs.Depth.GetSrvIndex(),
         .RandomVectorIndex = m_RandomVectorTexture.GetSrvIndex(),
-        .AmbientOcclusionIndex = ambientOcclusionTexture.GetUavIndex(),
+        .AmbientOcclusionIndex = inputs.Output.GetUavIndex(),
         .SampleRadius = settings.SampleRadius,
     };
 
-    const UINT groupCountX = DivideRoundUp(ambientOcclusionTexture.GetDesc().Width, 8u);
-    const UINT groupCountY = DivideRoundUp(ambientOcclusionTexture.GetDesc().Height, 8u);
+    const UINT groupCountX = DivideRoundUp(inputs.Output.GetDesc().Width, 8u);
+    const UINT groupCountY = DivideRoundUp(inputs.Output.GetDesc().Height, 8u);
 
     cmdList->SetPipelineState(m_PipelineState.Get());
     cmdList->SetComputeRoot32BitConstants(0, RootConstantCount<SSAOConstants>, &constants, 0);
-    cmdList->SetComputeRootConstantBufferView(1, sceneInfoCB.GetGPUVirtualAddress());
+    cmdList->SetComputeRootConstantBufferView(1, inputs.SceneInfoCB.GetGPUVirtualAddress());
     cmdList->SetComputeRootConstantBufferView(2, m_SampleOffsetsBuffer.GetGPUVirtualAddress());
     cmdList->Dispatch(groupCountX, groupCountY, 1);
 }

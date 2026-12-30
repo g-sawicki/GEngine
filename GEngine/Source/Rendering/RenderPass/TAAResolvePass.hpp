@@ -9,15 +9,23 @@ namespace GEngine {
 class Buffer;
 class CommandList;
 class Device;
+class Texture;
 } // namespace GEngine
 
 namespace GEngine::RenderPass {
 
+struct TaaSettings {
+    uint32_t JitterSampleCount{8};
+    float BlendFactor{0.1f};
+};
+
 struct TAAResolveInputs {
-    uint32_t CurrentSrvIndex;
-    uint32_t HistorySrvIndex;
-    uint32_t MotionVectorsSrvIndex;
-    uint32_t OutputUavIndex;
+    const Texture& Current;
+    const Texture& History;
+    const Texture& MotionVectors;
+    const Texture& Output;
+    const Buffer& SceneInfoCB;
+    bool HistoryValid;
 };
 
 class TAAResolvePass {
@@ -26,8 +34,7 @@ class TAAResolvePass {
 
     GE_NO_COPY_NO_MOVE(TAAResolvePass)
 
-    void Dispatch(CommandList& commandList, const TAAResolveInputs& inputs, const Buffer& sceneInfoCB, uint32_t width,
-                  uint32_t height, float blendFactor, bool historyValid);
+    void Dispatch(CommandList& commandList, const TAAResolveInputs& inputs, const TaaSettings& settings);
 
   private:
     PipelineState m_PipelineState;

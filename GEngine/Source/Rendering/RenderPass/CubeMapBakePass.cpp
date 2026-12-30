@@ -55,38 +55,31 @@ PipelineState CubeMapBakePass::CreatePipelineState(Device& device, const std::fi
     return PipelineState(device, psoDesc);
 }
 
-void CubeMapBakePass::EquirectangularToCube(CommandList& commandList, const Texture& cubeMapTexture,
-                                            uint32_t panoramaSrvIndex, Buffer& cubeFaceCameraBuffer,
-                                            const MeshGPU& cubeMesh) {
-    RenderCubeFaces(commandList, m_EquirectangularToCubePipeline, cubeMapTexture, panoramaSrvIndex,
-                    cubeFaceCameraBuffer, cubeMesh);
+void CubeMapBakePass::EquirectangularToCube(CommandList& commandList, const CubeMapBakeInputs& inputs) {
+    RenderCubeFaces(commandList, m_EquirectangularToCubePipeline, inputs);
 }
 
-void CubeMapBakePass::ConvolveIrradiance(CommandList& commandList, const Texture& irradianceTexture,
-                                         uint32_t cubeMapSrvIndex, Buffer& cubeFaceCameraBuffer,
-                                         const MeshGPU& cubeMesh) {
-    RenderCubeFaces(commandList, m_IrradianceConvolutionPipeline, irradianceTexture, cubeMapSrvIndex,
-                    cubeFaceCameraBuffer, cubeMesh);
+void CubeMapBakePass::ConvolveIrradiance(CommandList& commandList, const CubeMapBakeInputs& inputs) {
+    RenderCubeFaces(commandList, m_IrradianceConvolutionPipeline, inputs);
 }
 
-void CubeMapBakePass::RenderCubeFaces(CommandList& commandList, PipelineState& pipelineState,
-                                      const Texture& targetTexture, uint32_t inputSrvIndex,
-                                      const Buffer& cubeFaceCameraBuffer, const MeshGPU& cubeMesh) {
+void CubeMapBakePass::RenderCubeFaces(CommandList& commandList, const PipelineState& pipelineState,
+                                      const CubeMapBakeInputs& inputs) {
     auto* cmdList = commandList.GetHandle();
 
-    SetViewportAndScissor(commandList, targetTexture.GetDesc().Width, targetTexture.GetDesc().Height);
+    SetViewportAndScissor(commandList, inputs.Output.GetDesc().Width, inputs.Output.GetDesc().Height);
 
     cmdList->SetPipelineState(pipelineState.Get());
-    cmdList->SetGraphicsRootConstantBufferView(2, cubeFaceCameraBuffer.GetGPUVirtualAddress());
+    cmdList->SetGraphicsRootConstantBufferView(2, inputs.CubeFaceCameraCB.GetGPUVirtualAddress());
 
     for (uint16_t i{}; i < kCubeFaceCount; ++i) {
-        const D3D12_CPU_DESCRIPTOR_HANDLE colorRtv = targetTexture.GetRtvHandle(i);
+        const D3D12_CPU_DESCRIPTOR_HANDLE colorRtv = inputs.Output.GetRtvHandle(i);
         cmdList->OMSetRenderTargets(1, &colorRtv, FALSE, nullptr);
 
-        CubeMapBakeConstants constants{.InputIndex = inputSrvIndex, .CameraIndex = i};
+        const CubeMapBakeConstants constants{.InputIndex = inputs.Input.GetSrvIndex(), .CameraIndex = i};
         cmdList->SetGraphicsRoot32BitConstants(0, RootConstantCount<CubeMapBakeConstants>, &constants, 0);
 
-        DrawMesh(commandList, cubeMesh);
+        DrawMesh(commandList, inputs.CubeMesh);
     }
 }
 

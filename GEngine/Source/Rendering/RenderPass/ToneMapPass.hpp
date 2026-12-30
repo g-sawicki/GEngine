@@ -8,6 +8,7 @@ namespace GEngine {
 class Buffer;
 class CommandList;
 class Device;
+class Texture;
 } // namespace GEngine
 
 namespace GEngine::RenderPass {
@@ -17,14 +18,19 @@ struct ToneMapSettings {
     float MaxWhite{4.0f};
 };
 
+struct ToneMapInputs {
+    const Texture& Input;
+    const Texture& Output;
+    const Buffer& SceneInfoCB;
+};
+
 class ToneMapPass {
   public:
     explicit ToneMapPass(Device& device);
 
     GE_NO_COPY_NO_MOVE(ToneMapPass)
 
-    void Dispatch(CommandList& commandList, uint32_t inputSrvIndex, uint32_t outputUavIndex, Buffer& sceneInfoBuffer,
-                  uint32_t width, uint32_t height, const ToneMapSettings& settings);
+    void Dispatch(CommandList& commandList, const ToneMapInputs& inputs, const ToneMapSettings& settings);
 
   private:
     PipelineState m_PipelineState;

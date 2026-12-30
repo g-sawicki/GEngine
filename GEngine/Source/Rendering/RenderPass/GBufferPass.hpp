@@ -56,14 +56,20 @@ struct GBufferTextures {
     }
 };
 
+struct GBufferInputs {
+    const GBufferTextures& GBuffer;
+    const Texture& Depth;
+    const Buffer& SceneInfoCB;
+    std::span<const MeshBatch> Batches;
+};
+
 class GBufferPass {
   public:
     GBufferPass(Device& device, const DXGI_FORMAT depthFormat);
 
     GE_NO_COPY_NO_MOVE(GBufferPass)
 
-    void OnRender(CommandList& commandList, const GBufferTextures& gBufferTextures, const Texture& depthTexture,
-                  const Buffer& sceneInfoCB, std::span<const MeshBatch> batches);
+    void Render(CommandList& commandList, const GBufferInputs& inputs);
 
   private:
     static PipelineState CreatePipelineState(Device& device, const DXGI_FORMAT depthFormat);

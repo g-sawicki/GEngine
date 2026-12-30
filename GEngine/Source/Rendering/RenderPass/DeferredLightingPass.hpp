@@ -7,28 +7,30 @@ namespace GEngine {
 class Buffer;
 class CommandList;
 class Device;
+class Texture;
 } // namespace GEngine
 
 namespace GEngine::RenderPass {
 
 struct DeferredLightingInputs {
-    uint32_t AlbedoSrvIndex;
-    uint32_t NormalSrvIndex;
-    uint32_t RoughnessMetallicSrvIndex;
-    uint32_t AmbientOcclusionSrvIndex;
-    uint32_t DepthSrvIndex;
-    uint32_t ShadowMapSrvIndex;
-    uint32_t HdrUavIndex;
+    const Texture& Albedo;
+    const Texture& Normal;
+    const Texture& RoughnessMetallic;
+    const Texture& AmbientOcclusion;
+    const Texture& Depth;
+    const Texture& ShadowMap;
+    const Texture& Output;
+    const Buffer& SceneInfoCB;
+    const Buffer& CascadedShadowMapsDataCB;
 };
 
 class DeferredLightingPass {
   public:
-    DeferredLightingPass(Device& device);
+    explicit DeferredLightingPass(Device& device);
 
     GE_NO_COPY_NO_MOVE(DeferredLightingPass)
 
-    void Dispatch(CommandList& commandList, const DeferredLightingInputs& inputs, const Buffer& sceneInfoCB,
-                  const Buffer& cascadedShadowMapsDataCB, uint32_t width, uint32_t height);
+    void Dispatch(CommandList& commandList, const DeferredLightingInputs& inputs);
 
   private:
     PipelineState m_PipelineState;

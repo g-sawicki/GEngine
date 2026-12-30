@@ -6,6 +6,7 @@
 #include "Graphics/D3D12/Buffer.hpp"
 #include "Graphics/D3D12/CommandList.hpp"
 #include "Graphics/D3D12/D3D12Common.hpp"
+#include "Graphics/D3D12/Texture.hpp"
 #include "Interop/TAAResolve.h"
 #include "Rendering/RenderPass/PassHelpers.hpp"
 
@@ -14,24 +15,24 @@ namespace GEngine::RenderPass {
 TAAResolvePass::TAAResolvePass(Device& device)
     : m_PipelineState(CreateComputePipeline(device, "Assets/Shaders/taa_resolve_cs.cso")) {}
 
-void TAAResolvePass::Dispatch(CommandList& commandList, const TAAResolveInputs& inputs, const Buffer& sceneInfoCB,
-                              uint32_t width, uint32_t height, float blendFactor, bool historyValid) {
+void TAAResolvePass::Dispatch(CommandList& commandList, const TAAResolveInputs& inputs, const TaaSettings& settings) {
     auto* cmdList = commandList.GetHandle();
-    cmdList->SetPipelineState(m_PipelineState.Get());
 
     const TAAResolveConstants constants{
-        .InputIndex = inputs.CurrentSrvIndex,
-        .HistoryIndex = inputs.HistorySrvIndex,
-        .MotionVectorsIndex = inputs.MotionVectorsSrvIndex,
-        .OutputIndex = inputs.OutputUavIndex,
-        .BlendFactor = blendFactor,
-        .HistoryValid = static_cast<uint32_t>(historyValid),
+        .InputIndex = inputs.Current.GetSrvIndex(),
+        .HistoryIndex = inputs.History.GetSrvIndex(),
+        .MotionVectorsIndex = inputs.MotionVectors.GetSrvIndex(),
+        .OutputIndex = inputs.Output.GetUavIndex(),
+        .BlendFactor = settings.BlendFactor,
+        .HistoryValid = inputs.HistoryValid ? 1u : 0u,
     };
-    cmdList->SetComputeRoot32BitConstants(0, RootConstantCount<TAAResolveConstants>, &constants, 0);
-    cmdList->SetComputeRootConstantBufferView(1, sceneInfoCB.GetGPUVirtualAddress());
 
-    const UINT groupCountX = DivideRoundUp(width, 8u);
-    const UINT groupCountY = DivideRoundUp(height, 8u);
+    const UINT groupCountX = DivideRoundUp(inputs.Output.GetDesc().Width, 8u);
+    const UINT groupCountY = DivideRoundUp(inputs.Output.GetDesc().Height, 8u);
+
+    cmdList->SetPipelineState(m_PipelineState.Get());
+    cmdList->SetComputeRoot32BitConstants(0, RootConstantCount<TAAResolveConstants>, &constants, 0);
+    cmdList->SetComputeRootConstantBufferView(1, inputs.SceneInfoCB.GetGPUVirtualAddress());
     cmdList->Dispatch(groupCountX, groupCountY, 1);
 }
 

@@ -31,7 +31,8 @@ class SkyboxRenderer {
 
     void BakeEnvironmentMaps(CommandList& commandList);
 
-    void Render(CommandList& commandList, const Texture& colorTarget, const Texture& depthTarget, Buffer& sceneInfoCB);
+    void Render(CommandList& commandList, const Texture& colorTarget, const Texture& depthTarget,
+                const Buffer& sceneInfoCB);
 
     [[nodiscard]] uint32_t GetIrradianceSrvIndex() const noexcept;
     [[nodiscard]] uint32_t GetPrefilteredEnvMapSRVIndex() const noexcept;

@@ -8,9 +8,15 @@
 namespace GEngine {
 class CommandList;
 class Device;
+class Texture;
 } // namespace GEngine
 
 namespace GEngine::RenderPass {
+
+struct GenerateMipsInputs {
+    const Texture& CubeMap;
+    uint16_t InputMip;
+};
 
 class GenerateMipsPass {
   public:
@@ -18,8 +24,7 @@ class GenerateMipsPass {
 
     GE_NO_COPY_NO_MOVE(GenerateMipsPass)
 
-    void Dispatch(CommandList& commandList, uint32_t inputSrvIndex, uint32_t outputUavIndex, uint32_t outputSize,
-                  uint32_t inputMip);
+    void Dispatch(CommandList& commandList, const GenerateMipsInputs& inputs);
 
   private:
     PipelineState m_PipelineState;

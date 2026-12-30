@@ -50,22 +50,21 @@ PipelineState SkyboxPass::CreatePipelineState(Device& device, DXGI_FORMAT colorF
     return PipelineState(device, psoDesc);
 }
 
-void SkyboxPass::OnRender(CommandList& commandList, const MeshGPU& cubeMesh, const Texture& colorTexture,
-                          const Texture& depthTexture, uint32_t skyboxSrvIndex, Buffer& sceneInfoCB) {
+void SkyboxPass::Render(CommandList& commandList, const SkyboxInputs& inputs) {
     auto* cmdList = commandList.GetHandle();
 
-    SetViewportAndScissor(commandList, colorTexture.GetDesc().Width, colorTexture.GetDesc().Height);
+    SetViewportAndScissor(commandList, inputs.Color.GetDesc().Width, inputs.Color.GetDesc().Height);
 
-    const D3D12_CPU_DESCRIPTOR_HANDLE colorRtv = colorTexture.GetRtvHandle();
-    const D3D12_CPU_DESCRIPTOR_HANDLE depthDsv = depthTexture.GetDsvHandle();
+    const D3D12_CPU_DESCRIPTOR_HANDLE colorRtv = inputs.Color.GetRtvHandle();
+    const D3D12_CPU_DESCRIPTOR_HANDLE depthDsv = inputs.Depth.GetDsvHandle();
     cmdList->OMSetRenderTargets(1, &colorRtv, FALSE, &depthDsv);
     cmdList->SetPipelineState(m_PipelineState.Get());
 
-    const SkyboxConstants constants{.SkyboxIndex = skyboxSrvIndex};
+    const SkyboxConstants constants{.SkyboxIndex = inputs.Skybox.GetSrvIndex()};
     cmdList->SetGraphicsRoot32BitConstants(0, RootConstantCount<SkyboxConstants>, &constants, 0);
-    cmdList->SetGraphicsRootConstantBufferView(1, sceneInfoCB.GetGPUVirtualAddress());
+    cmdList->SetGraphicsRootConstantBufferView(1, inputs.SceneInfoCB.GetGPUVirtualAddress());
 
-    DrawMesh(commandList, cubeMesh);
+    DrawMesh(commandList, inputs.CubeMesh);
 }
 
 } // namespace GEngine::RenderPass

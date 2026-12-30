@@ -15,15 +15,22 @@ struct MeshBatch;
 
 namespace GEngine::RenderPass {
 
+struct ForwardLightingInputs {
+    const Texture& ShadowMap;
+    const Texture& Color;
+    const Texture& Depth;
+    const Buffer& SceneInfoCB;
+    const Buffer& CascadedShadowMapsDataCB;
+    std::span<const MeshBatch> Batches;
+};
+
 class ForwardLightingPass {
   public:
     ForwardLightingPass(Device& device, DXGI_FORMAT colorFormat, DXGI_FORMAT depthFormat);
 
     GE_NO_COPY_NO_MOVE(ForwardLightingPass)
 
-    void OnRender(CommandList& commandList, const Texture& colorTexture, const Texture& depthTexture,
-                  const Texture& shadowMapTexture, const Buffer& sceneInfoCB, const Buffer& cascadedShadowMapsDataCB,
-                  std::span<const MeshBatch> batches);
+    void Render(CommandList& commandList, const ForwardLightingInputs& inputs);
 
   private:
     static PipelineState CreatePipelineState(Device& device, DXGI_FORMAT colorFormat, DXGI_FORMAT depthFormat);

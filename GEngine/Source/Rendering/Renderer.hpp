@@ -58,15 +58,10 @@ enum class AntiAliasingMode : uint8_t {
     Taa,
 };
 
-struct TaaSettings {
-    uint32_t JitterSampleCount{8};
-    float BlendFactor{0.1f};
-};
-
 struct AntiAliasingSettings {
     AntiAliasingMode Mode{AntiAliasingMode::Fxaa};
     RenderPass::FxaaSettings Fxaa{};
-    TaaSettings Taa{};
+    RenderPass::TaaSettings Taa{};
 };
 
 struct RendererSettings {

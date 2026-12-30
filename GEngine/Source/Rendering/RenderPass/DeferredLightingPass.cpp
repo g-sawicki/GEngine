@@ -6,6 +6,7 @@
 #include "Graphics/D3D12/Buffer.hpp"
 #include "Graphics/D3D12/CommandList.hpp"
 #include "Graphics/D3D12/D3D12Common.hpp"
+#include "Graphics/D3D12/Texture.hpp"
 #include "Interop/DeferredLighting.h"
 #include "Rendering/RenderPass/PassHelpers.hpp"
 
@@ -14,28 +15,26 @@ namespace GEngine::RenderPass {
 DeferredLightingPass::DeferredLightingPass(Device& device)
     : m_PipelineState(CreateComputePipeline(device, "Assets/Shaders/deferred_lighting_cs.cso")) {}
 
-void DeferredLightingPass::Dispatch(CommandList& commandList, const DeferredLightingInputs& inputs,
-                                    const Buffer& sceneInfoCB, const Buffer& cascadedShadowMapsDataCB, uint32_t width,
-                                    uint32_t height) {
+void DeferredLightingPass::Dispatch(CommandList& commandList, const DeferredLightingInputs& inputs) {
     auto* cmdList = commandList.GetHandle();
 
     const DeferredLightingConstants constants{
-        .AlbedoIndex = inputs.AlbedoSrvIndex,
-        .NormalIndex = inputs.NormalSrvIndex,
-        .RoughnessMetallicIndex = inputs.RoughnessMetallicSrvIndex,
-        .AmbientOcclusionIndex = inputs.AmbientOcclusionSrvIndex,
-        .DepthIndex = inputs.DepthSrvIndex,
-        .ShadowIndex = inputs.ShadowMapSrvIndex,
-        .HdrIndex = inputs.HdrUavIndex,
+        .AlbedoIndex = inputs.Albedo.GetSrvIndex(),
+        .NormalIndex = inputs.Normal.GetSrvIndex(),
+        .RoughnessMetallicIndex = inputs.RoughnessMetallic.GetSrvIndex(),
+        .AmbientOcclusionIndex = inputs.AmbientOcclusion.GetSrvIndex(),
+        .DepthIndex = inputs.Depth.GetSrvIndex(),
+        .ShadowIndex = inputs.ShadowMap.GetSrvIndex(),
+        .HdrIndex = inputs.Output.GetUavIndex(),
     };
 
-    const UINT groupCountX = DivideRoundUp(width, 8u);
-    const UINT groupCountY = DivideRoundUp(height, 8u);
+    const UINT groupCountX = DivideRoundUp(inputs.Output.GetDesc().Width, 8u);
+    const UINT groupCountY = DivideRoundUp(inputs.Output.GetDesc().Height, 8u);
 
     cmdList->SetPipelineState(m_PipelineState.Get());
     cmdList->SetComputeRoot32BitConstants(0, RootConstantCount<DeferredLightingConstants>, &constants, 0);
-    cmdList->SetComputeRootConstantBufferView(1, sceneInfoCB.GetGPUVirtualAddress());
-    cmdList->SetComputeRootConstantBufferView(2, cascadedShadowMapsDataCB.GetGPUVirtualAddress());
+    cmdList->SetComputeRootConstantBufferView(1, inputs.SceneInfoCB.GetGPUVirtualAddress());
+    cmdList->SetComputeRootConstantBufferView(2, inputs.CascadedShadowMapsDataCB.GetGPUVirtualAddress());
     cmdList->Dispatch(groupCountX, groupCountY, 1);
 }
 
