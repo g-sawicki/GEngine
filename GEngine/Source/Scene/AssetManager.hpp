@@ -1,6 +1,5 @@
 #pragma once
 
-// #include "AssetCache.hpp"
 #include "Core/Utility/Defines.hpp"
 #include "Model.hpp"
 #include "Rendering/Components.hpp"
@@ -29,8 +28,6 @@ class AssetManager {
     uint32_t m_NextModelId{1u};
     std::unordered_map<std::filesystem::path, ModelHandle> m_PathToHandle;
     std::unordered_map<uint32_t, std::future<std::optional<LoadedModel>>> m_LoadingModels;
-
-    // AssetCache m_AssetCache{"AssetCache"};
 
     std::mutex m_Mutex{};
     std::stop_source m_StopSource;

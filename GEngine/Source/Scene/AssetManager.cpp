@@ -48,16 +48,8 @@ AssetManager::~AssetManager() {
 
     ModelHandle handle{m_NextModelId++};
     m_PathToHandle[path] = handle;
-    std::future<std::optional<LoadedModel>> loadFuture = std::async(
-        std::launch::async, [this, path, stopToken = m_StopSource.get_token()]() -> std::optional<LoadedModel> {
-            // const std::filesystem::path cacheFile = path.filename().replace_extension(".gemb");
-            // Timer cacheTimer;
-            // if (auto cached = m_AssetCache.LoadBinaryModel(cacheFile); cached.has_value()) {
-            //     const float cacheMs = cacheTimer.Elapsed<std::milli>();
-            //     GE_CORE_INFO("Loaded {} from binary cache in {:.2f} ms", cacheFile.string(), cacheMs);
-            //     return cached.value();
-            // }
-
+    std::future<std::optional<LoadedModel>> loadFuture =
+        std::async(std::launch::async, [path, stopToken = m_StopSource.get_token()]() -> std::optional<LoadedModel> {
             Timer importTimer;
             ModelLoader modelLoader(path);
             std::expected<Model, std::string> result = modelLoader.Load();
@@ -68,7 +60,6 @@ AssetManager::~AssetManager() {
             const float importMs = importTimer.Elapsed<std::milli>();
             GE_CORE_INFO("Loaded {} with assimp in {:.2f} ms", path.string(), importMs);
 
-            // m_AssetCache.SaveBinaryModel(cacheFile, *result);
             return DecodeTextures(std::move(*result), stopToken);
         });
     m_LoadingModels[handle.Id] = std::move(loadFuture);

@@ -202,8 +202,6 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Source/UI/RendererSettingsWindow.cpp"
     "Source/UI/RendererSettingsWindow.hpp"
 
-    # "Source/Scene/AssetCache.cpp"
-    # "Source/Scene/AssetCache.hpp"
     "Source/Scene/AssetManager.cpp"
     "Source/Scene/AssetManager.hpp"
     "Source/Scene/Camera.cpp"
