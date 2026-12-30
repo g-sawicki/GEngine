@@ -15,7 +15,7 @@ struct PSInput {
 };
 
 ConstantBuffer<CubeMapBakeConstants> constantsCB : register(b0);
-ConstantBuffer<CubeFaceCameraData> cameraDataCB : register(b1);
+ConstantBuffer<CubeFaceCameraData> cameraDataCB : register(b2);
 
 [shader("vertex")]
 [RootSignature(ROOT_SIGNATURE)]

@@ -15,8 +15,8 @@ struct PSInput {
 };
 
 ConstantBuffer<ShadowPassConstants> constantsCB : register(b0);
-ConstantBuffer<CascadedShadowMapsData> cascadedShadowMapsDataCB : register(b1);
-ConstantBuffer<SceneInfo> sceneInfoCB : register(b2);
+ConstantBuffer<SceneInfo> sceneInfoCB : register(b1);
+ConstantBuffer<CascadedShadowMapsData> cascadedShadowMapsDataCB : register(b2);
 
 [shader("vertex")]
 [RootSignature(ROOT_SIGNATURE)]

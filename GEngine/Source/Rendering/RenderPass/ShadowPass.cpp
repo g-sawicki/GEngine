@@ -54,8 +54,8 @@ void ShadowPass::OnRender(CommandList& commandList, Texture& shadowMapTexture, c
     cmdList->RSSetViewports(1, &viewport);
     cmdList->RSSetScissorRects(1, &scissorRect);
 
-    cmdList->SetGraphicsRootConstantBufferView(1, cascadedShadowMapsDataCB.GetGPUVirtualAddress());
-    cmdList->SetGraphicsRootConstantBufferView(2, sceneInfoCB.GetGPUVirtualAddress());
+    cmdList->SetGraphicsRootConstantBufferView(1, sceneInfoCB.GetGPUVirtualAddress());
+    cmdList->SetGraphicsRootConstantBufferView(2, cascadedShadowMapsDataCB.GetGPUVirtualAddress());
 
     for (uint32_t cascadeIndex{}; cascadeIndex < cascadeBatches.size(); ++cascadeIndex) {
         const auto dsvIndex = static_cast<uint16_t>(cascadeIndex);
