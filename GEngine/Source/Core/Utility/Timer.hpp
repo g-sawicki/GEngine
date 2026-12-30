@@ -3,7 +3,6 @@
 #include "Core/Log.hpp"
 
 #include <chrono>
-#include <source_location>
 #include <string>
 #include <utility>
 
@@ -26,24 +25,19 @@ class Timer {
 
 class ScopedTimer {
   public:
-    ScopedTimer(std::string message, spdlog::level::level_enum level = spdlog::level::debug,
-                std::source_location location = std::source_location::current())
-        : m_Message(std::move(message)), m_Level(level), m_Location(location) {
+    ScopedTimer(std::string message, LogLevel level = LogLevel::Debug) : m_Message(std::move(message)), m_Level(level) {
         m_Timer.Reset();
     }
 
     ~ScopedTimer() {
         const float elapsedMs = m_Timer.Elapsed<std::milli>();
-        ::GEngine::Log::GetCoreLogger().log(
-            spdlog::source_loc{m_Location.file_name(), static_cast<int>(m_Location.line()), m_Location.function_name()},
-            m_Level, "{} in {:.2f} ms", m_Message, elapsedMs);
+        GE_CORE_LOG(m_Level, "{} in {:.2f} ms", m_Message, elapsedMs);
     }
 
   private:
     Timer m_Timer{};
     std::string m_Message{};
-    spdlog::level::level_enum m_Level{spdlog::level::debug};
-    std::source_location m_Location{};
+    LogLevel m_Level{LogLevel::Debug};
 };
 
 #define GE_CONCAT_IMPL(a, b) a##b

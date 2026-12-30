@@ -4,12 +4,33 @@
 
 #include <spdlog/sinks/basic_file_sink.h>
 #include <spdlog/sinks/stdout_color_sinks.h>
+#include <spdlog/spdlog.h>
 
 #include <cstdio>
+#include <utility>
 
 namespace GEngine {
 
 namespace {
+
+spdlog::logger s_CoreLogger{"ENGINE"};
+spdlog::logger s_ClientLogger{"APP"};
+
+spdlog::level::level_enum ToSpdlogLevel(LogLevel level) {
+    switch (level) {
+    case LogLevel::Debug:
+        return spdlog::level::debug;
+    case LogLevel::Info:
+        return spdlog::level::info;
+    case LogLevel::Warning:
+        return spdlog::level::warn;
+    case LogLevel::Error:
+        return spdlog::level::err;
+    case LogLevel::Critical:
+        return spdlog::level::critical;
+    }
+    std::unreachable();
+}
 
 void AttachConsoleForStdout() {
     if (::AttachConsole(ATTACH_PARENT_PROCESS) == 0) {
@@ -21,9 +42,6 @@ void AttachConsoleForStdout() {
 }
 
 } // namespace
-
-spdlog::logger Log::s_CoreLogger{"ENGINE"};
-spdlog::logger Log::s_ClientLogger{"APP"};
 
 void Log::Init() {
     AttachConsoleForStdout();
@@ -46,6 +64,11 @@ void Log::Init() {
     s_ClientLogger = spdlog::logger("APP", begin(logSinks), end(logSinks));
     s_ClientLogger.set_level(spdlog::level::trace);
     s_ClientLogger.flush_on(spdlog::level::trace);
+}
+
+void Log::WriteFormatted(LogSource source, LogLevel level, std::string_view format, std::format_args args) {
+    spdlog::logger& logger = source == LogSource::Core ? s_CoreLogger : s_ClientLogger;
+    logger.log(ToSpdlogLevel(level), std::vformat(format, args));
 }
 
 } // namespace GEngine
