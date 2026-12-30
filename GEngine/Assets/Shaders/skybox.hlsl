@@ -2,10 +2,6 @@
 #include "Interop/Skybox.h"
 #include "root_signature.hlsli"
 
-struct VSInput {
-    float3 position : POSITION;
-};
-
 struct PSInput {
     float4 position : SV_POSITION;
     float3 worldDir : TEXCOORD0;
@@ -14,15 +10,18 @@ struct PSInput {
 ConstantBuffer<SkyboxConstants> constantsCB : register(b0);
 ConstantBuffer<SceneInfo> sceneInfoCB : register(b1);
 
+static const float2 kVertices[3] = {float2(-1.0f, -1.0f), float2(3.0f, -1.0f), float2(-1.0f, 3.0f)};
+
 [shader("vertex")]
 [RootSignature(ROOT_SIGNATURE)]
-PSInput VSMain(VSInput input) {
-    float3 worldDir = input.position;
+PSInput VSMain(uint vertexId : SV_VertexID) {
+    const float4 position = float4(kVertices[vertexId], 1.0f, 1.0f);
+    const float3 viewSpaceDir = mul(position, sceneInfoCB.inverseJitteredProjection).xyz;
 
     PSInput output;
-    output.worldDir = worldDir;
-    output.position = mul(float4(mul(worldDir, (float3x3)sceneInfoCB.view), 1.0f), sceneInfoCB.jitteredProjection);
-    output.position.z = output.position.w; // lock the skybox to the far plane
+    output.position = position;
+    // Operands swapped to apply the inverse view rotation.
+    output.worldDir = mul((float3x3)sceneInfoCB.view, viewSpaceDir);
     return output;
 }
 

@@ -8,7 +8,6 @@
 #include "Graphics/D3D12/Shader.hpp"
 #include "Graphics/D3D12/Texture.hpp"
 #include "Interop/Skybox.h"
-#include "Rendering/DrawMesh.hpp"
 #include "Rendering/RenderPass/PassHelpers.hpp"
 
 namespace GEngine::RenderPass {
@@ -17,11 +16,6 @@ SkyboxPass::SkyboxPass(Device& device, const DXGI_FORMAT colorFormat, const DXGI
     : m_PipelineState(CreatePipelineState(device, colorFormat, depthFormat)) {}
 
 PipelineState SkyboxPass::CreatePipelineState(Device& device, DXGI_FORMAT colorFormat, DXGI_FORMAT depthFormat) {
-    D3D12_INPUT_ELEMENT_DESC inputLayout[] = {
-        {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
-         D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
-    };
-
     const Shader vertexShader{"Assets/Shaders/skybox_vs.cso"};
     const Shader pixelShader{"Assets/Shaders/skybox_ps.cso"};
 
@@ -39,7 +33,6 @@ PipelineState SkyboxPass::CreatePipelineState(Device& device, DXGI_FORMAT colorF
         .SampleMask = UINT_MAX,
         .RasterizerState = rasterizerState,
         .DepthStencilState = depthStencilState,
-        .InputLayout = {inputLayout, static_cast<UINT>(std::size(inputLayout))},
         .PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
         .NumRenderTargets = 1,
         .RTVFormats = {colorFormat},
@@ -63,8 +56,8 @@ void SkyboxPass::Render(CommandList& commandList, const SkyboxInputs& inputs) {
     const SkyboxConstants constants{.SkyboxIndex = inputs.Skybox.GetSrvIndex()};
     cmdList->SetGraphicsRoot32BitConstants(0, RootConstantCount<SkyboxConstants>, &constants, 0);
     cmdList->SetGraphicsRootConstantBufferView(1, inputs.SceneInfoCB.GetGPUVirtualAddress());
-
-    DrawMesh(commandList, inputs.CubeMesh);
+    cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    cmdList->DrawInstanced(3, 1, 0, 0);
 }
 
 } // namespace GEngine::RenderPass

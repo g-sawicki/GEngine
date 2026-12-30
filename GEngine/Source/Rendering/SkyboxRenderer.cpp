@@ -7,8 +7,6 @@
 #include "Graphics/D3D12/D3D12Common.hpp"
 #include "Graphics/D3D12/Device.hpp"
 #include "Interop/PrefilterEnvMap.h"
-#include "Rendering/GpuResourceCache.hpp"
-#include "Rendering/MeshFactory.hpp"
 #include "Rendering/UploadEngine.hpp"
 #include "Scene/Skybox.hpp"
 
@@ -37,20 +35,16 @@ void TransitionMip(ID3D12GraphicsCommandList4* cmdList, ID3D12Resource* resource
 
 } // namespace
 
-SkyboxRenderer::SkyboxRenderer(Device& device, UploadEngine& uploadEngine, GpuResourceCache& resources,
-                               const DXGI_FORMAT colorFormat, const DXGI_FORMAT depthFormat)
-    : m_Device(device), m_UploadEngine(uploadEngine), m_Resources(resources), m_EquirectangularToCubeMapPass(device),
+SkyboxRenderer::SkyboxRenderer(Device& device, UploadEngine& uploadEngine, const DXGI_FORMAT colorFormat,
+                               const DXGI_FORMAT depthFormat)
+    : m_Device(device), m_UploadEngine(uploadEngine), m_EquirectangularToCubeMapPass(device),
       m_GenerateMipsPass(device), m_IrradianceConvolutionPass(device), m_PrefilterEnvMapPass(device),
       m_BRDFLUTPass(device), m_SkyboxPass(device, colorFormat, depthFormat),
       m_BRDFLUTTexture(device, TextureDesc{.Width = kBRDFLUTSize,
                                            .Height = kBRDFLUTSize,
                                            .Format = DXGI_FORMAT_R16G16_FLOAT,
                                            .Usage = TextureUsage::ShaderResource | TextureUsage::UnorderedAccess,
-                                           .InitialState = D3D12_RESOURCE_STATE_UNORDERED_ACCESS}) {
-    m_UploadEngine.Begin();
-    m_CubeMesh = m_Resources.StageMesh(MeshFactory::Cube());
-    m_UploadEngine.Submit();
-}
+                                           .InitialState = D3D12_RESOURCE_STATE_UNORDERED_ACCESS}) {}
 
 void SkyboxRenderer::Update(const Skybox& skybox) {
     if (m_Path == skybox.Path)
@@ -213,7 +207,6 @@ void SkyboxRenderer::Render(CommandList& commandList, const Texture& colorTarget
         .Color = colorTarget,
         .Depth = depthTarget,
         .SceneInfoCB = sceneInfoCB,
-        .CubeMesh = m_CubeMesh,
     };
     m_SkyboxPass.Render(commandList, inputs);
 }

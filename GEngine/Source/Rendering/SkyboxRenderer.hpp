@@ -2,7 +2,6 @@
 
 #include "Core/Utility/Defines.hpp"
 #include "Graphics/D3D12/Texture.hpp"
-#include "Rendering/Components.hpp"
 #include "Rendering/RenderPass/BRDFLUTPass.hpp"
 #include "Rendering/RenderPass/EquirectangularToCubeMapPass.hpp"
 #include "Rendering/RenderPass/GenerateMipsPass.hpp"
@@ -17,14 +16,12 @@ namespace GEngine {
 class Buffer;
 class CommandList;
 class Device;
-class GpuResourceCache;
 class UploadEngine;
 struct Skybox;
 
 class SkyboxRenderer {
   public:
-    SkyboxRenderer(Device& device, UploadEngine& uploadEngine, GpuResourceCache& resources, DXGI_FORMAT colorFormat,
-                   DXGI_FORMAT depthFormat);
+    SkyboxRenderer(Device& device, UploadEngine& uploadEngine, DXGI_FORMAT colorFormat, DXGI_FORMAT depthFormat);
 
     GE_NO_COPY_NO_MOVE(SkyboxRenderer)
 
@@ -44,7 +41,6 @@ class SkyboxRenderer {
 
     Device& m_Device;
     UploadEngine& m_UploadEngine;
-    GpuResourceCache& m_Resources;
 
     RenderPass::EquirectangularToCubeMapPass m_EquirectangularToCubeMapPass;
     RenderPass::GenerateMipsPass m_GenerateMipsPass;
@@ -52,8 +48,6 @@ class SkyboxRenderer {
     RenderPass::PrefilterEnvMapPass m_PrefilterEnvMapPass;
     RenderPass::BRDFLUTPass m_BRDFLUTPass;
     RenderPass::SkyboxPass m_SkyboxPass;
-
-    MeshGPU m_CubeMesh;
 
     Texture m_BRDFLUTTexture;
     bool m_BRDFLUTBaked{false};

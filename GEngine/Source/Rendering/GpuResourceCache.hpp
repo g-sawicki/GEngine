@@ -27,13 +27,13 @@ class GpuResourceCache {
 
     GE_NO_COPY_NO_MOVE(GpuResourceCache)
 
-    [[nodiscard]] MeshGPU StageMesh(const Mesh& mesh);
     void StageModel(const LoadedModel& loadedModel, uint32_t cpuModelId);
 
     [[nodiscard]] const GpuModel* FindModel(uint32_t cpuModelId) const noexcept;
     [[nodiscard]] std::span<const MaterialData> GetMaterials() const noexcept { return m_Materials; }
 
   private:
+    [[nodiscard]] MeshGPU StageMesh(const Mesh& mesh);
     void EnsureDefaultTextures();
     std::shared_ptr<Texture> GetOrCreateTexture(const TextureSource& source, std::span<const Image> mips);
     std::shared_ptr<Texture> CreateTexture(std::span<const Image> mips);

@@ -178,8 +178,7 @@ Renderer::Renderer(HWND hwnd, uint32_t width, uint32_t height, const DeviceDesc&
       m_GBufferPass(m_Device, m_DepthTexture.GetDesc().Format), m_MotionVectorsResolvePass(m_Device),
       m_SSAOPass(m_Device, m_UploadEngine), m_BlurPass(m_Device), m_DeferredLightingPass(m_Device),
       m_BloomPass(m_Device), m_ToneMapPass(m_Device), m_FxaaPass(m_Device), m_TAAResolvePass(m_Device),
-      m_SkyboxRenderer(m_Device, m_UploadEngine, m_GpuResources, m_HdrTexture.GetDesc().Format,
-                       m_DepthTexture.GetDesc().Format) {}
+      m_SkyboxRenderer(m_Device, m_UploadEngine, m_HdrTexture.GetDesc().Format, m_DepthTexture.GetDesc().Format) {}
 
 void Renderer::CreateRenderTargets(uint32_t width, uint32_t height) {
     m_DepthTexture.Create(m_Device, DepthStencilTargetDesc(width, height));

@@ -8,7 +8,6 @@ class Buffer;
 class CommandList;
 class Device;
 class Texture;
-struct MeshGPU;
 } // namespace GEngine
 
 namespace GEngine::RenderPass {
@@ -18,7 +17,6 @@ struct SkyboxInputs {
     const Texture& Color;
     const Texture& Depth;
     const Buffer& SceneInfoCB;
-    const MeshGPU& CubeMesh;
 };
 
 class SkyboxPass {
