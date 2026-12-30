@@ -2,7 +2,7 @@
 
 # Shaders
 include("${CMAKE_SOURCE_DIR}/cmake/ShaderCompiler.cmake")
-set(SHADER_GEN_DIR "${CMAKE_CURRENT_BINARY_DIR}/Assets/Shaders")
+set(SHADER_GEN_DIR "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/Assets/Shaders")
 compile_shader("root_signature.hlsli" "ROOT_SIGNATURE" "rootsig_1_1" "root_signature.cso")
 compile_shader("cubemap_convolution.hlsl" "VSMain" "vs_6_6" "cubemap_convolution_vs.cso")
 compile_shader("cubemap_convolution.hlsl" "PSMain" "ps_6_6" "cubemap_convolution_ps.cso")

@@ -8,6 +8,9 @@ target_sources(Playground PRIVATE
 
 target_link_libraries(Playground PRIVATE GEngine)
 
+set(PLAYGROUND_RUNTIME_DIR "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>")
+set_target_properties(Playground PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PLAYGROUND_RUNTIME_DIR}")
+
 # Copy sample assets to the build output directory
 add_custom_command(TARGET Playground POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
@@ -17,20 +20,19 @@ add_custom_command(TARGET Playground POST_BUILD
 )
 
 # Copy compiled shaders next to the executable
-add_custom_target(PlaygroundShaders DEPENDS ${GENGINE_SHADERS})
-add_custom_command(TARGET PlaygroundShaders POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:Playground>/Assets/Shaders"
-    COMMENT "Ensuring shader runtime directory exists"
-)
 foreach(shader IN LISTS GENGINE_SHADERS)
     get_filename_component(shader_name "${shader}" NAME)
-    add_custom_command(TARGET PlaygroundShaders POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${shader}" "$<TARGET_FILE_DIR:Playground>/Assets/Shaders/${shader_name}"
+    set(runtime_shader "${PLAYGROUND_RUNTIME_DIR}/Assets/Shaders/${shader_name}")
+    add_custom_command(
+        OUTPUT "${runtime_shader}"
+        COMMAND ${CMAKE_COMMAND} -E copy "${shader}" "${runtime_shader}"
+        DEPENDS "${shader}"
         COMMENT "Copying shader ${shader_name} to runtime directory"
         VERBATIM
     )
+    list(APPEND PLAYGROUND_RUNTIME_SHADERS "${runtime_shader}")
 endforeach()
+add_custom_target(PlaygroundShaders DEPENDS ${PLAYGROUND_RUNTIME_SHADERS})
 add_dependencies(Playground PlaygroundShaders)
 
 # Copy Agility SDK to D3D12/

@@ -16,11 +16,8 @@ message(STATUS "DXC: ${DXC_EXE}")
 # Compiles one HLSL entry point to a DXIL container (.cso)
 function(compile_shader SHADER_FILE ENTRY_POINT PROFILE OUTPUT_CSO)
     set(SHADER_SRC "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Shaders/${SHADER_FILE}")
-    set(SHADER_OUT "${CMAKE_CURRENT_BINARY_DIR}/Assets/Shaders/${OUTPUT_CSO}")
+    set(SHADER_OUT "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/Assets/Shaders/${OUTPUT_CSO}")
     set(SHADER_DEP_FILE "${SHADER_OUT}.d")
-
-    get_filename_component(SHADER_OUT_DIR "${SHADER_OUT}" DIRECTORY)
-    file(MAKE_DIRECTORY "${SHADER_OUT_DIR}")
 
     # Debug: keep shader debug info (for PIX/GPU debugging) and disable optimization.
     # Other: optimize and strip reflection data. One generator expression per flag so
