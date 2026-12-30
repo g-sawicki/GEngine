@@ -540,13 +540,18 @@ void Renderer::RenderDeferredLighting(FrameResource& frame) {
     };
     cmdList->ResourceBarrier(static_cast<UINT>(std::size(beforeLighting)), beforeLighting);
 
-    m_DeferredLightingPass.Dispatch(frame.GraphicsCommandList, m_GBufferTextures[GBufferTarget::Albedo].GetSrvIndex(),
-                                    m_GBufferTextures[GBufferTarget::Normal].GetSrvIndex(),
-                                    m_GBufferTextures[GBufferTarget::RoughnessMetallic].GetSrvIndex(),
-                                    m_AmbientOcclusionTexture.GetSrvIndex(), m_DepthTexture.GetSrvIndex(),
-                                    m_ShadowMapTexture.GetSrvIndex(), m_HdrTexture.GetUavIndex(),
-                                    frame.SceneInfoConstantBuffer, frame.CascadedShadowMapsDataConstantBuffer,
-                                    m_SwapChain.GetWidth(), m_SwapChain.GetHeight());
+    const RenderPass::DeferredLightingInputs inputs{
+        .AlbedoSrvIndex = m_GBufferTextures[GBufferTarget::Albedo].GetSrvIndex(),
+        .NormalSrvIndex = m_GBufferTextures[GBufferTarget::Normal].GetSrvIndex(),
+        .RoughnessMetallicSrvIndex = m_GBufferTextures[GBufferTarget::RoughnessMetallic].GetSrvIndex(),
+        .AmbientOcclusionSrvIndex = m_AmbientOcclusionTexture.GetSrvIndex(),
+        .DepthSrvIndex = m_DepthTexture.GetSrvIndex(),
+        .ShadowMapSrvIndex = m_ShadowMapTexture.GetSrvIndex(),
+        .HdrUavIndex = m_HdrTexture.GetUavIndex(),
+    };
+    m_DeferredLightingPass.Dispatch(frame.GraphicsCommandList, inputs, frame.SceneInfoConstantBuffer,
+                                    frame.CascadedShadowMapsDataConstantBuffer, m_SwapChain.GetWidth(),
+                                    m_SwapChain.GetHeight());
 
     TransitionResource(cmdList, m_HdrTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                        D3D12_RESOURCE_STATE_RENDER_TARGET);

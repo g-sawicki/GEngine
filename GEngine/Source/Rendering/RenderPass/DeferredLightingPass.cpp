@@ -14,21 +14,19 @@ namespace GEngine::RenderPass {
 DeferredLightingPass::DeferredLightingPass(Device& device)
     : m_PipelineState(CreateComputePipeline(device, "Assets/Shaders/deferred_lighting_cs.cso")) {}
 
-void DeferredLightingPass::Dispatch(CommandList& commandList, uint32_t albedoIndex, uint32_t normalIndex,
-                                    uint32_t roughnessMetallicIndex, uint32_t ambientOcclusionIndex,
-                                    uint32_t depthIndex, uint32_t shadowMapIndex, uint32_t hdrIndex,
+void DeferredLightingPass::Dispatch(CommandList& commandList, const DeferredLightingInputs& inputs,
                                     const Buffer& sceneInfoCB, const Buffer& cascadedShadowMapsDataCB, uint32_t width,
                                     uint32_t height) {
     auto* cmdList = commandList.GetHandle();
 
-    DeferredLightingConstants constants{
-        .AlbedoIndex = albedoIndex,
-        .NormalIndex = normalIndex,
-        .RoughnessMetallicIndex = roughnessMetallicIndex,
-        .AmbientOcclusionIndex = ambientOcclusionIndex,
-        .DepthIndex = depthIndex,
-        .ShadowIndex = shadowMapIndex,
-        .HdrIndex = hdrIndex,
+    const DeferredLightingConstants constants{
+        .AlbedoIndex = inputs.AlbedoSrvIndex,
+        .NormalIndex = inputs.NormalSrvIndex,
+        .RoughnessMetallicIndex = inputs.RoughnessMetallicSrvIndex,
+        .AmbientOcclusionIndex = inputs.AmbientOcclusionSrvIndex,
+        .DepthIndex = inputs.DepthSrvIndex,
+        .ShadowIndex = inputs.ShadowMapSrvIndex,
+        .HdrIndex = inputs.HdrUavIndex,
     };
 
     const UINT groupCountX = DivideRoundUp(width, 8u);
