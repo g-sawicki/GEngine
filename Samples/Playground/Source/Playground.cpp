@@ -1,16 +1,12 @@
 #include "Playground.hpp"
 
 #include "Core/Input.hpp"
-#include "Core/Log.hpp"
-#include "Core/Utility/Image.hpp"
 #include "Core/Utility/MersenneTwister.hpp"
 #include "Core/Utility/Timer.hpp"
 #include "Rendering/Components.hpp"
 #include "Rendering/MeshFactory.hpp"
 #include "Scene/Light.hpp"
 #include "Scene/Model.hpp"
-
-#include <cmath>
 
 using namespace DirectX;
 

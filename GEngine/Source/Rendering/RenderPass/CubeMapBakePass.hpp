@@ -6,7 +6,6 @@
 #include "Graphics/D3D12/Device.hpp"
 #include "Graphics/D3D12/PipelineState.hpp"
 #include "Graphics/D3D12/Texture.hpp"
-#include "Interop/CubeMapBake.h"
 #include "Rendering/Components.hpp"
 
 #include <filesystem>

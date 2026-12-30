@@ -9,7 +9,6 @@
 #include <wrl/client.h>
 
 #include <cstdint>
-#include <span>
 
 namespace GEngine {
 

@@ -2,16 +2,12 @@
 
 #include "Core/Utility/Defines.hpp"
 #include "Rendering/Components.hpp"
-#include "Scene/AssetManager.hpp"
 #include "Scene/Camera.hpp"
 #include "Scene/EntityRegistry.hpp"
 #include "Scene/Light.hpp"
 #include "Scene/Skybox.hpp"
 
 #include <cassert>
-#include <filesystem>
-#include <memory>
-#include <optional>
 #include <vector>
 
 struct LightData;

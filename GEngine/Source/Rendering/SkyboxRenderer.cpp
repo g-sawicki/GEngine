@@ -4,6 +4,7 @@
 
 #include "Core/Utility/Image.hpp"
 #include "Graphics/D3D12/D3D12Common.hpp"
+#include "Interop/CubeMapBake.h"
 #include "Interop/PrefilterEnvMap.h"
 #include "Rendering/GpuResourceCache.hpp"
 #include "Rendering/MeshFactory.hpp"

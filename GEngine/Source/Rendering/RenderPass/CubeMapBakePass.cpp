@@ -4,6 +4,7 @@
 
 #include "Graphics/D3D12/D3D12Common.hpp"
 #include "Graphics/D3D12/Shader.hpp"
+#include "Interop/CubeMapBake.h"
 #include "Rendering/DrawMesh.hpp"
 
 namespace GEngine::RenderPass {

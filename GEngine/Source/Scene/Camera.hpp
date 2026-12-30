@@ -1,7 +1,5 @@
 #pragma once
 
-#include "Core/Utility/Defines.hpp"
-
 namespace GEngine {
 
 struct PerspectiveDesc {

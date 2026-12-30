@@ -3,6 +3,8 @@
 #include "ModelLoader.hpp"
 
 #include <assimp/GltfMaterial.h>
+#include <assimp/Importer.hpp>
+#include <assimp/postprocess.h>
 
 #include <cstdlib>
 #include <utility>

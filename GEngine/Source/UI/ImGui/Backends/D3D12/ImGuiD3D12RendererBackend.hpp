@@ -5,8 +5,6 @@
 #include "Graphics/D3D12/Device.hpp"
 #include "UI/ImGui/ImGuiBackend.hpp"
 
-#include <memory>
-
 struct ImGui_ImplDX12_InitInfo;
 
 namespace GEngine::UI {

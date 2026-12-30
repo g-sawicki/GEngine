@@ -3,7 +3,6 @@
 #include "DeviceDebug.hpp"
 
 #include "Core/CommandLine.hpp"
-#include "D3D12Common.hpp"
 
 #include <string>
 #include <string_view>

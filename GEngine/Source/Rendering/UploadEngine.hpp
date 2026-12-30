@@ -10,7 +10,6 @@
 #include <wrl/client.h>
 
 #include <cstddef>
-#include <cstdint>
 #include <span>
 #include <vector>
 

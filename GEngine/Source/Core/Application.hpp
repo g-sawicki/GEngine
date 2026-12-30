@@ -5,6 +5,7 @@
 #include "Core/Utility/Defines.hpp"
 #include "Platform/Windows/Window.hpp"
 #include "Rendering/Renderer.hpp"
+#include "Scene/AssetManager.hpp"
 #include "Scene/Scene.hpp"
 
 #include <concepts>

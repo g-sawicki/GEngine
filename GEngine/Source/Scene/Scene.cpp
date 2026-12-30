@@ -4,12 +4,9 @@
 
 #include "Core/Log.hpp"
 #include "Interop/Light.h"
-#include "Scene/ModelLoader.hpp"
 
 #include <algorithm>
 #include <cmath>
-#include <stdexcept>
-#include <utility>
 
 namespace GEngine {
 

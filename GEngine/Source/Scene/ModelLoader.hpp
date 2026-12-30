@@ -3,16 +3,13 @@
 #include "Core/Utility/Defines.hpp"
 #include "Model.hpp"
 
-#include <assimp/Importer.hpp>
 #include <assimp/material.h>
-#include <assimp/postprocess.h>
 #include <assimp/scene.h>
 
 #include <expected>
 #include <filesystem>
 #include <string>
 #include <unordered_map>
-#include <vector>
 
 namespace GEngine {
 

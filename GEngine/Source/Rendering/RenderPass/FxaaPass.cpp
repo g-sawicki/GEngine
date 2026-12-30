@@ -5,6 +5,7 @@
 #include "Core/Utility/Math.hpp"
 #include "Graphics/D3D12/D3D12Common.hpp"
 #include "Graphics/D3D12/Shader.hpp"
+#include "Interop/Fxaa.h"
 
 namespace GEngine::RenderPass {
 

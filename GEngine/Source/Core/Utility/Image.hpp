@@ -2,7 +2,6 @@
 
 #include "Core/Utility/Defines.hpp"
 
-#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <filesystem>

@@ -2,8 +2,6 @@
 
 #include "Texture.hpp"
 
-#include "CommandList.hpp"
-#include "Core/Utility/Math.hpp"
 #include "D3D12Common.hpp"
 
 #include <limits>
