@@ -110,6 +110,7 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Source/Graphics/D3D12/CommandList.hpp"
     "Source/Graphics/D3D12/CommandQueue.cpp"
     "Source/Graphics/D3D12/CommandQueue.hpp"
+    "Source/Graphics/D3D12/D3D12Common.cpp"
     "Source/Graphics/D3D12/D3D12Common.hpp"
     "Source/Graphics/D3D12/DescriptorHeap.cpp"
     "Source/Graphics/D3D12/DescriptorHeap.hpp"
