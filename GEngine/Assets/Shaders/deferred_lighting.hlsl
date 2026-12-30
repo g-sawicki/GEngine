@@ -27,16 +27,16 @@ void DeferredLightingCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
 
     const float2 uv = GetCenterBiasedUV(pixelCoords, sceneInfoCB.screenResolution);
 
-    const float3 albedo = albedoTexture[pixelCoords];
-    const float3 normal = normalize(normalTexture[pixelCoords] * 2.0f - 1.0f);
     const float2 roughnessMetallic = roughnessMetallicTexture[pixelCoords];
     const float ambientOcclusion = ambientOcclusionTexture.SampleLevel(linearClampSampler, uv, 0);
     const float depth = depthTexture[pixelCoords];
 
-    Material material;
-    material.albedo = albedo;
-    material.roughness = roughnessMetallic.r;
-    material.metallic = roughnessMetallic.g;
+    Surface surface;
+    surface.albedo = albedoTexture[pixelCoords];
+    surface.alpha = 1.0f;
+    surface.normal = normalize(normalTexture[pixelCoords] * 2.0f - 1.0f);
+    surface.roughness = roughnessMetallic.r;
+    surface.metallic = roughnessMetallic.g;
 
     float3 worldPos = DepthReprojection(depth, uv, sceneInfoCB.inverseJitteredViewProjection);
 
@@ -45,10 +45,10 @@ void DeferredLightingCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     float shadow = ComputeShadow(csmDataCB, sceneInfoCB.cameraPosition, sceneInfoCB.cameraForward, worldPos,
                                  shadowTexture);
 
-    float3 indirectLighting = CalculateIndirectLighting(sceneInfoCB, normal, V, material, ambientOcclusion);
+    float3 indirectLighting = CalculateIndirectLighting(sceneInfoCB, surface, V, ambientOcclusion);
 
-    float3 directLighting = CalculateDirectLighting(sceneInfoCB.lightIndex, sceneInfoCB.lightCount, worldPos, V, normal,
-                                                    material, shadow);
+    float3 directLighting = CalculateDirectLighting(sceneInfoCB.lightIndex, sceneInfoCB.lightCount, worldPos, V,
+                                                    surface, shadow);
 
     float3 color = indirectLighting + directLighting;
     hdrTexture[dispatchThreadId.xy] = float4(color, 1.0f);

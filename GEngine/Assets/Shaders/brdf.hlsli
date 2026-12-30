@@ -5,14 +5,16 @@
 
 static const float kMinRoughness = 0.045f;
 
-struct Material {
+struct Surface {
     float3 albedo;
+    float alpha;
+    float3 normal;
     float roughness;
     float metallic;
 };
 
-float3 ComputeF0(Material material) {
-    return lerp(0.04f, material.albedo, material.metallic);
+float3 ComputeF0(Surface surface) {
+    return lerp(0.04f, surface.albedo, surface.metallic);
 }
 
 float3 ComputeDiffuseWeight(float3 F, float metallic) {
@@ -50,16 +52,16 @@ float3 FresnelSchlick(float cosTheta, float3 F0, float3 F90) {
     return F0 + (F90 - F0) * pow(1.0f - cosTheta, 5.0f);
 }
 
-float3 EvaluateBRDF(float3 lightDir, float3 viewDir, float3 normal, Material material) {
+float3 EvaluateBRDF(float3 lightDir, float3 viewDir, Surface surface) {
     const float3 L = -lightDir;
     const float3 halfDir = normalize(viewDir + L);
-    const float roughness = max(material.roughness, kMinRoughness);
+    const float roughness = max(surface.roughness, kMinRoughness);
     const float k = kDirect(roughness);
-    const float3 F0 = ComputeF0(material);
+    const float3 F0 = ComputeF0(surface);
 
-    const float NdotL = saturate(dot(normal, L));
-    const float NdotV = saturate(dot(normal, viewDir));
-    const float NdotH = saturate(dot(normal, halfDir));
+    const float NdotL = saturate(dot(surface.normal, L));
+    const float NdotV = saturate(dot(surface.normal, viewDir));
+    const float NdotH = saturate(dot(surface.normal, halfDir));
     const float cosTheta = saturate(dot(viewDir, halfDir));
 
     const float D = DistributionTrowbridgeReitzGGX(NdotH, roughness);
@@ -67,10 +69,10 @@ float3 EvaluateBRDF(float3 lightDir, float3 viewDir, float3 normal, Material mat
     const float G = GeometrySmith(NdotV, NdotL, k);
     const float divisor = 4.0f * NdotL * NdotV + 0.0001f;
 
-    const float3 kD = ComputeDiffuseWeight(F, material.metallic);
+    const float3 kD = ComputeDiffuseWeight(F, surface.metallic);
 
     const float3 specular = D * F * G / divisor;
-    const float3 diffuse = material.albedo / PI * kD;
+    const float3 diffuse = surface.albedo / PI * kD;
     return diffuse + specular;
 }
 
@@ -78,14 +80,14 @@ float ComputeSpecularOcclusion(float NdotV, float ambientOcclusion, float roughn
     return saturate(pow(NdotV + ambientOcclusion, exp2(-16.0f * roughness - 1.0f)) - 1.0f + ambientOcclusion);
 }
 
-float3 IndirectLighting(Material material, float NdotV, float ambientOcclusion, float3 irradiance,
+float3 IndirectLighting(Surface surface, float NdotV, float ambientOcclusion, float3 irradiance,
                         float3 prefilteredColor, float2 envBRDF) {
-    const float3 specularReflectance = ComputeF0(material) * envBRDF.x + envBRDF.y;
-    const float3 kD = ComputeDiffuseWeight(specularReflectance, material.metallic);
+    const float3 specularReflectance = ComputeF0(surface) * envBRDF.x + envBRDF.y;
+    const float3 kD = ComputeDiffuseWeight(specularReflectance, surface.metallic);
 
-    const float specularOcclusion = ComputeSpecularOcclusion(NdotV, ambientOcclusion, material.roughness);
+    const float specularOcclusion = ComputeSpecularOcclusion(NdotV, ambientOcclusion, surface.roughness);
 
-    const float3 diffuse = kD * material.albedo * irradiance;
+    const float3 diffuse = kD * surface.albedo * irradiance;
     const float3 specular = specularReflectance * prefilteredColor;
     return diffuse * ambientOcclusion + specular * specularOcclusion;
 }

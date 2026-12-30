@@ -1,6 +1,7 @@
 #include "Interop/Common.h"
 #include "Interop/GBuffer.h"
-#include "Interop/Material.h"
+#include "instance.hlsli"
+#include "material.hlsli"
 #include "math.hlsli"
 #include "root_signature.hlsli"
 
@@ -32,8 +33,7 @@ ConstantBuffer<SceneInfo> sceneInfoCB : register(b1);
 [shader("vertex")]
 [RootSignature(ROOT_SIGNATURE)]
 PSInput VSMain(VSInput input, uint instanceId : SV_InstanceID) {
-    StructuredBuffer<InstanceData> instanceDataSB = ResourceDescriptorHeap[sceneInfoCB.instanceDataIndex];
-    const InstanceData instanceData = instanceDataSB[sceneInfoCB.instanceDataOffset + constantsCB.InstanceDataStart + instanceId];
+    const InstanceData instanceData = LoadInstanceData(sceneInfoCB, constantsCB.InstanceDataStart, instanceId);
 
     PSInput output;
     const float3 worldPos = mul(instanceData.world, float4(input.position, 1.0f));
@@ -49,26 +49,13 @@ PSInput VSMain(VSInput input, uint instanceId : SV_InstanceID) {
 [shader("pixel")]
 [RootSignature(ROOT_SIGNATURE)]
 GBufferRenderTargets PSMain(PSInput input) {
-    StructuredBuffer<MaterialData> materialDataSB = ResourceDescriptorHeap[sceneInfoCB.materialDataIndex];
-    const MaterialData materialData = materialDataSB[constantsCB.MaterialIndex];
-
-    Texture2D<float4> albedoTexture = ResourceDescriptorHeap[materialData.AlbedoIndex];
-    Texture2D<float3> normalTexture = ResourceDescriptorHeap[materialData.NormalIndex];
-    Texture2D<float3> roughnessMetallicTexture = ResourceDescriptorHeap[materialData.RoughnessMetallicIndex];
-
-    const float4 albedo = albedoTexture.Sample(anisotropicWrapSampler, input.uv) * materialData.BaseColorFactor;
-    if (albedo.a < materialData.AlphaCutoff)
-        discard;
-    const float3 normalTS = normalTexture.Sample(anisotropicWrapSampler, input.uv) * 2.0f - 1.0f;
-    float2 roughnessMetallic = roughnessMetallicTexture.Sample(anisotropicWrapSampler, input.uv).gb;
-    roughnessMetallic *= float2(materialData.RoughnessFactor, materialData.MetallicFactor);
-
-    const float3 normal = TangentToWorldNormal(normalTS, input.normal, input.tangent);
+    const MaterialData materialData = LoadMaterialData(sceneInfoCB, constantsCB.MaterialIndex);
+    const Surface surface = SampleSurface(materialData, input.uv, input.normal, input.tangent);
 
     GBufferRenderTargets output;
-    output.Albedo = albedo;
-    output.Normal = float4(normal * 0.5f + 0.5f, 0.0f);
-    output.RoughnessMetallic = roughnessMetallic;
+    output.Albedo = float4(surface.albedo, surface.alpha);
+    output.Normal = float4(surface.normal * 0.5f + 0.5f, 0.0f);
+    output.RoughnessMetallic = float2(surface.roughness, surface.metallic);
     const float2 pixelUV = input.position.xy / float2(sceneInfoCB.screenResolution);
     output.MotionVectors = ComputeMotionVector(pixelUV, sceneInfoCB.jitterNDC, input.previousClip);
     return output;

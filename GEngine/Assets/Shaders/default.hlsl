@@ -1,8 +1,8 @@
 #include "Interop/Common.h"
 #include "Interop/ForwardLighting.h"
-#include "Interop/Material.h"
+#include "instance.hlsli"
 #include "light.hlsli"
-#include "math.hlsli"
+#include "material.hlsli"
 #include "root_signature.hlsli"
 
 struct VSInput {
@@ -27,8 +27,7 @@ ConstantBuffer<CascadedShadowMapsData> csmDataCB : register(b2);
 [shader("vertex")]
 [RootSignature(ROOT_SIGNATURE)]
 PSInput VSMain(VSInput input, uint instanceId : SV_InstanceID) {
-    StructuredBuffer<InstanceData> instanceDataSB = ResourceDescriptorHeap[sceneInfoCB.instanceDataIndex];
-    const InstanceData instanceData = instanceDataSB[sceneInfoCB.instanceDataOffset + constantsCB.InstanceDataStart + instanceId];
+    const InstanceData instanceData = LoadInstanceData(sceneInfoCB, constantsCB.InstanceDataStart, instanceId);
 
     const float3 worldPos = mul(instanceData.world, float4(input.position, 1.0f));
 
@@ -44,36 +43,19 @@ PSInput VSMain(VSInput input, uint instanceId : SV_InstanceID) {
 [shader("pixel")]
 [RootSignature(ROOT_SIGNATURE)]
 float4 PSMain(PSInput input) : SV_TARGET {
-    StructuredBuffer<MaterialData> materialDataSB = ResourceDescriptorHeap[sceneInfoCB.materialDataIndex];
-    const MaterialData materialData = materialDataSB[constantsCB.MaterialIndex];
+    const MaterialData materialData = LoadMaterialData(sceneInfoCB, constantsCB.MaterialIndex);
+    const Surface surface = SampleSurface(materialData, input.uv, input.normal, input.tangent);
 
-    Texture2D<float4> albedoTexture = ResourceDescriptorHeap[materialData.AlbedoIndex];
-    Texture2D<float3> normalTexture = ResourceDescriptorHeap[materialData.NormalIndex];
-    Texture2D<float3> roughnessMetallicTexture = ResourceDescriptorHeap[materialData.RoughnessMetallicIndex];
-    Texture2DArray shadowTexture = ResourceDescriptorHeap[constantsCB.ShadowIndex];
-
-    const float4 albedo = albedoTexture.Sample(anisotropicWrapSampler, input.uv) * materialData.BaseColorFactor;
-    if (albedo.a < materialData.AlphaCutoff)
-        discard;
-    const float3 normalTS = normalTexture.Sample(anisotropicWrapSampler, input.uv) * 2.0f - 1.0f;
-    float2 roughnessMetallic = roughnessMetallicTexture.Sample(anisotropicWrapSampler, input.uv).gb;
-    roughnessMetallic *= float2(materialData.RoughnessFactor, materialData.MetallicFactor);
-
-    const float3 normal = TangentToWorldNormal(normalTS, input.normal, input.tangent);
     const float3 V = normalize(sceneInfoCB.cameraPosition - input.worldPos);
 
-    Material material;
-    material.albedo = albedo.rgb;
-    material.roughness = roughnessMetallic.x;
-    material.metallic = roughnessMetallic.y;
-
+    Texture2DArray shadowTexture = ResourceDescriptorHeap[constantsCB.ShadowIndex];
     float shadow = ComputeShadow(csmDataCB, sceneInfoCB.cameraPosition, sceneInfoCB.cameraForward, input.worldPos,
                                  shadowTexture);
 
-    float3 indirectLighting = CalculateIndirectLighting(sceneInfoCB, normal, V, material, 1.0f);
+    float3 indirectLighting = CalculateIndirectLighting(sceneInfoCB, surface, V, 1.0f);
 
-    float3 directLighting = CalculateDirectLighting(sceneInfoCB.lightIndex, sceneInfoCB.lightCount, input.worldPos, V, normal,
-                                                    material, shadow);
+    float3 directLighting = CalculateDirectLighting(sceneInfoCB.lightIndex, sceneInfoCB.lightCount, input.worldPos, V,
+                                                    surface, shadow);
 
-    return float4(indirectLighting + directLighting, albedo.w);
+    return float4(indirectLighting + directLighting, surface.alpha);
 }

@@ -1,7 +1,8 @@
 #include "Interop/Common.h"
 #include "Interop/Light.h"
-#include "Interop/Material.h"
 #include "Interop/ShadowPass.h"
+#include "instance.hlsli"
+#include "material.hlsli"
 #include "root_signature.hlsli"
 
 struct VSInput {
@@ -21,8 +22,7 @@ ConstantBuffer<CascadedShadowMapsData> cascadedShadowMapsDataCB : register(b2);
 [shader("vertex")]
 [RootSignature(ROOT_SIGNATURE)]
 PSInput VSMain(VSInput input, uint instanceId : SV_InstanceID) {
-    StructuredBuffer<InstanceData> instanceDataSB = ResourceDescriptorHeap[sceneInfoCB.instanceDataIndex];
-    const InstanceData instanceData = instanceDataSB[sceneInfoCB.instanceDataOffset + constantsCB.InstanceDataStart + instanceId];
+    const InstanceData instanceData = LoadInstanceData(sceneInfoCB, constantsCB.InstanceDataStart, instanceId);
 
     PSInput output;
     const float3 worldPos = mul(instanceData.world, float4(input.position, 1.0f));
@@ -35,8 +35,7 @@ PSInput VSMain(VSInput input, uint instanceId : SV_InstanceID) {
 [shader("pixel")]
 [RootSignature(ROOT_SIGNATURE)]
 void PSMain(PSInput input) {
-    StructuredBuffer<MaterialData> materialDataSB = ResourceDescriptorHeap[sceneInfoCB.materialDataIndex];
-    const MaterialData materialData = materialDataSB[constantsCB.MaterialIndex];
+    const MaterialData materialData = LoadMaterialData(sceneInfoCB, constantsCB.MaterialIndex);
 
     Texture2D<float4> albedoTexture = ResourceDescriptorHeap[materialData.AlbedoIndex];
     const float alpha = albedoTexture.Sample(linearWrapSampler, input.uv).a * materialData.BaseColorFactor.a;

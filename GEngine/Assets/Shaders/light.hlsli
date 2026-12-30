@@ -51,32 +51,31 @@ float ComputeShadow(CascadedShadowMapsData csmData, float3 cameraPosition, float
     return shadow;
 }
 
-float3 CalculateDirectionalLight(LightData lightData, float3 viewDir, float3 normal, Material material, float shadow) {
+float3 CalculateDirectionalLight(LightData lightData, float3 viewDir, Surface surface, float shadow) {
     float3 lightDir = normalize(lightData.direction);
-    float NdotL = saturate(dot(normal, -lightDir));
+    float NdotL = saturate(dot(surface.normal, -lightDir));
     float3 radiance = lightData.color * lightData.intensity;
-    float3 brdf = EvaluateBRDF(lightDir, viewDir, normal, material);
+    float3 brdf = EvaluateBRDF(lightDir, viewDir, surface);
     return brdf * NdotL * radiance * shadow;
 }
 
-float3 CalculatePointLight(LightData lightData, float3 lightDir, float distanceSquared, float3 viewDir, float3 normal,
-                           Material material) {
+float3 CalculatePointLight(LightData lightData, float3 lightDir, float distanceSquared, float3 viewDir,
+                           Surface surface) {
     const float attenuation = rcp(distanceSquared);
-    float NdotL = saturate(dot(normal, -lightDir));
+    float NdotL = saturate(dot(surface.normal, -lightDir));
     float3 radiance = lightData.color * lightData.intensity * attenuation;
-    float3 brdf = EvaluateBRDF(lightDir, viewDir, normal, material);
+    float3 brdf = EvaluateBRDF(lightDir, viewDir, surface);
     return brdf * NdotL * radiance;
 }
 
-float3 CalculateLight(LightData lightData, float3 worldPos, float3 viewDir, float3 normal, Material material,
-                      float shadow) {
+float3 CalculateLight(LightData lightData, float3 worldPos, float3 viewDir, Surface surface, float shadow) {
     if (lightData.type == Directional)
-        return CalculateDirectionalLight(lightData, viewDir, normal, material, shadow);
+        return CalculateDirectionalLight(lightData, viewDir, surface, shadow);
 
     float3 lightToWorldPos = worldPos - lightData.position;
     const float distanceSquared = max(dot(lightToWorldPos, lightToWorldPos), 1e-8f);
     float3 worldPosDir = lightToWorldPos * rsqrt(distanceSquared);
-    float3 intensity = CalculatePointLight(lightData, worldPosDir, distanceSquared, viewDir, normal, material);
+    float3 intensity = CalculatePointLight(lightData, worldPosDir, distanceSquared, viewDir, surface);
 
     if (lightData.type == Spot) {
         float3 lightDir = normalize(lightData.direction);
@@ -88,19 +87,18 @@ float3 CalculateLight(LightData lightData, float3 worldPos, float3 viewDir, floa
     return intensity;
 }
 
-float3 CalculateDirectLighting(uint32_t lightIndex, uint32_t lightCount, float3 worldPos, float3 viewDir, float3 normal,
-                               Material material, float shadow) {
+float3 CalculateDirectLighting(uint32_t lightIndex, uint32_t lightCount, float3 worldPos, float3 viewDir,
+                               Surface surface, float shadow) {
     StructuredBuffer<LightData> lightDataSB = ResourceDescriptorHeap[lightIndex];
     float3 result = 0.0f;
     for (uint32_t i = 0; i < lightCount; ++i) {
         LightData lightData = lightDataSB[i];
-        result += CalculateLight(lightData, worldPos, viewDir, normal, material, shadow);
+        result += CalculateLight(lightData, worldPos, viewDir, surface, shadow);
     }
     return result;
 }
 
-float3 CalculateIndirectLighting(SceneInfo sceneInfo, float3 normal, float3 viewDir, Material material,
-                                 float ambientOcclusion) {
+float3 CalculateIndirectLighting(SceneInfo sceneInfo, Surface surface, float3 viewDir, float ambientOcclusion) {
     if (sceneInfo.irradianceIndex == kInvalidBindlessIndex)
         return 0.0f;
 
@@ -108,15 +106,15 @@ float3 CalculateIndirectLighting(SceneInfo sceneInfo, float3 normal, float3 view
     TextureCube prefilteredEnvMapTexture = ResourceDescriptorHeap[sceneInfo.prefilteredEnvMapIndex];
     Texture2D brdfLUTTexture = ResourceDescriptorHeap[sceneInfo.brdfLUTIndex];
 
-    float NdotV = saturate(dot(normal, viewDir));
-    float3 R = reflect(-viewDir, normal);
+    float NdotV = saturate(dot(surface.normal, viewDir));
+    float3 R = reflect(-viewDir, surface.normal);
 
-    const float3 irradiance = irradianceTexture.SampleLevel(linearClampSampler, normal, 0.0f).rgb;
-    const float prefilteredMip = material.roughness * (kPrefilteredEnvMapMipCount - 1);
+    const float3 irradiance = irradianceTexture.SampleLevel(linearClampSampler, surface.normal, 0.0f).rgb;
+    const float prefilteredMip = surface.roughness * (kPrefilteredEnvMapMipCount - 1);
     const float3 prefilteredColor = prefilteredEnvMapTexture.SampleLevel(linearClampSampler, R, prefilteredMip).rgb;
-    const float2 envBRDF = brdfLUTTexture.SampleLevel(linearClampSampler, float2(NdotV, material.roughness), 0.0f).rg;
+    const float2 envBRDF = brdfLUTTexture.SampleLevel(linearClampSampler, float2(NdotV, surface.roughness), 0.0f).rg;
 
-    return IndirectLighting(material, NdotV, ambientOcclusion, irradiance, prefilteredColor, envBRDF);
+    return IndirectLighting(surface, NdotV, ambientOcclusion, irradiance, prefilteredColor, envBRDF);
 }
 
 #endif // SHADER_LIGHT_H
