@@ -22,8 +22,6 @@ class DeferredLightingPass {
                   const Buffer& sceneInfoCB, const Buffer& cascadedShadowMapsDataCB, uint32_t width, uint32_t height);
 
   private:
-    static PipelineState CreatePipelineState(Device& device);
-
     PipelineState m_PipelineState;
 };
 

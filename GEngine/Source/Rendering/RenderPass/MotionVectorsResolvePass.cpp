@@ -6,22 +6,13 @@
 #include "Graphics/D3D12/Buffer.hpp"
 #include "Graphics/D3D12/CommandList.hpp"
 #include "Graphics/D3D12/D3D12Common.hpp"
-#include "Graphics/D3D12/Shader.hpp"
 #include "Interop/MotionVectorsResolve.h"
+#include "Rendering/RenderPass/PassHelpers.hpp"
 
 namespace GEngine::RenderPass {
 
-MotionVectorsResolvePass::MotionVectorsResolvePass(Device& device) : m_PipelineState(CreatePipelineState(device)) {}
-
-PipelineState MotionVectorsResolvePass::CreatePipelineState(Device& device) {
-    const Shader computeShader{"Assets/Shaders/motion_vectors_resolve_cs.cso"};
-
-    D3D12_COMPUTE_PIPELINE_STATE_DESC psoDesc{
-        .CS = computeShader.GetBytecode(),
-    };
-
-    return PipelineState(device, psoDesc);
-}
+MotionVectorsResolvePass::MotionVectorsResolvePass(Device& device)
+    : m_PipelineState(CreateComputePipeline(device, "Assets/Shaders/motion_vectors_resolve_cs.cso")) {}
 
 void MotionVectorsResolvePass::Dispatch(CommandList& commandList, uint32_t depthSrvIndex,
                                         uint32_t motionVectorsUavIndex, const Buffer& sceneInfoCB, uint32_t width,

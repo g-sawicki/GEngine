@@ -92,15 +92,11 @@ void UploadEngine::UploadBuffer(Buffer& dst, const void* data, const UINT64 size
     std::memcpy(staging.Cpu, data, size);
 
     auto* const cmdList = m_CommandList.GetHandle();
-    const CD3DX12_RESOURCE_BARRIER toCopyDest{CD3DX12_RESOURCE_BARRIER::Transition(
-        dst.GetResource(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST)};
-    cmdList->ResourceBarrier(1, &toCopyDest);
+    TransitionResource(cmdList, dst.GetResource(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST);
 
     cmdList->CopyBufferRegion(dst.GetResource(), 0, staging.Resource, staging.Offset, size);
 
-    const CD3DX12_RESOURCE_BARRIER toGenericRead{CD3DX12_RESOURCE_BARRIER::Transition(
-        dst.GetResource(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_GENERIC_READ)};
-    cmdList->ResourceBarrier(1, &toGenericRead);
+    TransitionResource(cmdList, dst.GetResource(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_GENERIC_READ);
 }
 
 void UploadEngine::UploadTexture(Texture& dst, const std::span<const SubresourceData> subresources) {
@@ -136,9 +132,7 @@ void UploadEngine::UploadTexture(Texture& dst, const std::span<const Subresource
     auto* const cmdList = m_CommandList.GetHandle();
     const D3D12_RESOURCE_STATES restingState = GetRestingState(desc.Usage);
 
-    const CD3DX12_RESOURCE_BARRIER toCopyDest{CD3DX12_RESOURCE_BARRIER::Transition(
-        dst.GetResource(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST)};
-    cmdList->ResourceBarrier(1, &toCopyDest);
+    TransitionResource(cmdList, dst.GetResource(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST);
 
     for (UINT i{}; i < subresourceCount; ++i) {
         D3D12_TEXTURE_COPY_LOCATION source{};
@@ -154,9 +148,7 @@ void UploadEngine::UploadTexture(Texture& dst, const std::span<const Subresource
         cmdList->CopyTextureRegion(&destination, 0, 0, 0, &source, nullptr);
     }
 
-    const CD3DX12_RESOURCE_BARRIER toResting{
-        CD3DX12_RESOURCE_BARRIER::Transition(dst.GetResource(), D3D12_RESOURCE_STATE_COPY_DEST, restingState)};
-    cmdList->ResourceBarrier(1, &toResting);
+    TransitionResource(cmdList, dst.GetResource(), D3D12_RESOURCE_STATE_COPY_DEST, restingState);
 }
 
 } // namespace GEngine

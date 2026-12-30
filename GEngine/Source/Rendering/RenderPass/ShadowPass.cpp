@@ -10,6 +10,7 @@
 #include "Interop/ShadowPass.h"
 #include "Rendering/Components.hpp"
 #include "Rendering/DrawMesh.hpp"
+#include "Rendering/RenderPass/PassHelpers.hpp"
 #include "Scene/Model.hpp"
 
 namespace GEngine::RenderPass {
@@ -51,12 +52,7 @@ void ShadowPass::OnRender(CommandList& commandList, Texture& shadowMapTexture, c
                           const Buffer& sceneInfoCB, std::span<const std::vector<MeshBatch>> cascadeBatches) {
     auto* cmdList = commandList.GetHandle();
 
-    uint32_t width = shadowMapTexture.GetDesc().Width;
-    uint32_t height = shadowMapTexture.GetDesc().Height;
-    D3D12_VIEWPORT viewport{0, 0, static_cast<FLOAT>(width), static_cast<FLOAT>(height), 0.0f, 1.0f};
-    D3D12_RECT scissorRect{0, 0, static_cast<LONG>(width), static_cast<LONG>(height)};
-    cmdList->RSSetViewports(1, &viewport);
-    cmdList->RSSetScissorRects(1, &scissorRect);
+    SetViewportAndScissor(commandList, shadowMapTexture.GetDesc().Width, shadowMapTexture.GetDesc().Height);
 
     cmdList->SetGraphicsRootConstantBufferView(1, sceneInfoCB.GetGPUVirtualAddress());
     cmdList->SetGraphicsRootConstantBufferView(2, cascadedShadowMapsDataCB.GetGPUVirtualAddress());

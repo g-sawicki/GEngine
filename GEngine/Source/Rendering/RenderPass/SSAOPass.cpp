@@ -6,8 +6,8 @@
 #include "Core/Utility/MersenneTwister.hpp"
 #include "Graphics/D3D12/CommandList.hpp"
 #include "Graphics/D3D12/D3D12Common.hpp"
-#include "Graphics/D3D12/Shader.hpp"
 #include "Interop/SSAO.h"
+#include "Rendering/RenderPass/PassHelpers.hpp"
 #include "Rendering/UploadEngine.hpp"
 
 #include <cmath>
@@ -15,18 +15,9 @@
 namespace GEngine::RenderPass {
 
 SSAOPass::SSAOPass(Device& device, UploadEngine& uploadEngine)
-    : m_PipelineState(CreatePipelineState(device)), m_SampleOffsetsBuffer(CreateSampleOffsetsBuffer(device)),
+    : m_PipelineState(CreateComputePipeline(device, "Assets/Shaders/ssao_cs.cso")),
+      m_SampleOffsetsBuffer(CreateSampleOffsetsBuffer(device)),
       m_RandomVectorTexture(CreateRandomVectorTexture(device, uploadEngine)) {}
-
-PipelineState SSAOPass::CreatePipelineState(Device& device) {
-    const Shader computeShader{"Assets/Shaders/ssao_cs.cso"};
-
-    D3D12_COMPUTE_PIPELINE_STATE_DESC psoDesc{
-        .CS = computeShader.GetBytecode(),
-    };
-
-    return PipelineState(device, psoDesc);
-}
 
 Buffer SSAOPass::CreateSampleOffsetsBuffer(Device& device) {
     std::vector<DirectX::XMFLOAT4> offsets;

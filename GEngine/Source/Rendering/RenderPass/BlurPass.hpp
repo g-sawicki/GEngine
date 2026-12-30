@@ -22,8 +22,6 @@ class BlurPass {
                   const Buffer& sceneInfoBuffer, D3D12_GPU_VIRTUAL_ADDRESS blurWeights, uint32_t radius);
 
   private:
-    static PipelineState CreatePipelineState(Device& device);
-
     PipelineState m_PipelineState;
 };
 

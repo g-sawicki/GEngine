@@ -21,8 +21,6 @@ class BRDFLUTPass {
     void Dispatch(CommandList& commandList, uint32_t outputUAVIndex, uint32_t outputSize);
 
   private:
-    static PipelineState CreatePipelineState(Device& device);
-
     PipelineState m_PipelineState;
 };
 

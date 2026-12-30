@@ -52,12 +52,6 @@ constexpr uint32_t kBRDFLUTSize = 128;
     return cameraData;
 }
 
-void TransitionResource(ID3D12GraphicsCommandList4* cmdList, ID3D12Resource* resource,
-                        const D3D12_RESOURCE_STATES before, const D3D12_RESOURCE_STATES after) {
-    const CD3DX12_RESOURCE_BARRIER barrier{CD3DX12_RESOURCE_BARRIER::Transition(resource, before, after)};
-    cmdList->ResourceBarrier(1, &barrier);
-}
-
 void TransitionMip(ID3D12GraphicsCommandList4* cmdList, ID3D12Resource* resource, UINT mip, UINT mipCount,
                    D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after) {
     std::array<CD3DX12_RESOURCE_BARRIER, kCubeFaceCount> barriers;

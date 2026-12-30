@@ -9,6 +9,7 @@
 #include "Graphics/D3D12/Texture.hpp"
 #include "Interop/CubeMapBake.h"
 #include "Rendering/DrawMesh.hpp"
+#include "Rendering/RenderPass/PassHelpers.hpp"
 
 namespace GEngine::RenderPass {
 
@@ -73,16 +74,7 @@ void CubeMapBakePass::RenderCubeFaces(CommandList& commandList, PipelineState& p
                                       const Buffer& cubeFaceCameraBuffer, const MeshGPU& cubeMesh) {
     auto* cmdList = commandList.GetHandle();
 
-    const D3D12_VIEWPORT viewport{0.0f,
-                                  0.0f,
-                                  static_cast<float>(targetTexture.GetDesc().Width),
-                                  static_cast<float>(targetTexture.GetDesc().Height),
-                                  0.0f,
-                                  1.0f};
-    const D3D12_RECT scissorRect{0, 0, static_cast<LONG>(targetTexture.GetDesc().Width),
-                                 static_cast<LONG>(targetTexture.GetDesc().Height)};
-    cmdList->RSSetViewports(1, &viewport);
-    cmdList->RSSetScissorRects(1, &scissorRect);
+    SetViewportAndScissor(commandList, targetTexture.GetDesc().Width, targetTexture.GetDesc().Height);
 
     cmdList->SetPipelineState(pipelineState.Get());
     cmdList->SetGraphicsRootConstantBufferView(2, cubeFaceCameraBuffer.GetGPUVirtualAddress());

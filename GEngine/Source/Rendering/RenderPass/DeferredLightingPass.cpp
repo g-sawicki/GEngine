@@ -6,22 +6,13 @@
 #include "Graphics/D3D12/Buffer.hpp"
 #include "Graphics/D3D12/CommandList.hpp"
 #include "Graphics/D3D12/D3D12Common.hpp"
-#include "Graphics/D3D12/Shader.hpp"
 #include "Interop/DeferredLighting.h"
+#include "Rendering/RenderPass/PassHelpers.hpp"
 
 namespace GEngine::RenderPass {
 
-DeferredLightingPass::DeferredLightingPass(Device& device) : m_PipelineState(CreatePipelineState(device)) {}
-
-PipelineState DeferredLightingPass::CreatePipelineState(Device& device) {
-    const Shader computeShader{"Assets/Shaders/deferred_lighting_cs.cso"};
-
-    D3D12_COMPUTE_PIPELINE_STATE_DESC psoDesc{
-        .CS = computeShader.GetBytecode(),
-    };
-
-    return PipelineState(device, psoDesc);
-}
+DeferredLightingPass::DeferredLightingPass(Device& device)
+    : m_PipelineState(CreateComputePipeline(device, "Assets/Shaders/deferred_lighting_cs.cso")) {}
 
 void DeferredLightingPass::Dispatch(CommandList& commandList, uint32_t albedoIndex, uint32_t normalIndex,
                                     uint32_t roughnessMetallicIndex, uint32_t ambientOcclusionIndex,

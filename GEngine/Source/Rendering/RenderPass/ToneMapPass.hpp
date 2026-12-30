@@ -27,8 +27,6 @@ class ToneMapPass {
                   uint32_t width, uint32_t height, const ToneMapSettings& settings);
 
   private:
-    static PipelineState CreatePipelineState(Device& device);
-
     PipelineState m_PipelineState;
 };
 

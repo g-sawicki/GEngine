@@ -9,6 +9,7 @@
 #include "Graphics/D3D12/Texture.hpp"
 #include "Interop/Skybox.h"
 #include "Rendering/DrawMesh.hpp"
+#include "Rendering/RenderPass/PassHelpers.hpp"
 
 namespace GEngine::RenderPass {
 
@@ -53,13 +54,7 @@ void SkyboxPass::OnRender(CommandList& commandList, const MeshGPU& cubeMesh, con
                           const Texture& depthTexture, uint32_t skyboxSrvIndex, Buffer& sceneInfoCB) {
     auto* cmdList = commandList.GetHandle();
 
-    D3D12_VIEWPORT viewport{
-        0,    0,   static_cast<float>(colorTexture.GetDesc().Width), static_cast<float>(colorTexture.GetDesc().Height),
-        0.0f, 1.0f};
-    D3D12_RECT scissorRect{0, 0, static_cast<LONG>(colorTexture.GetDesc().Width),
-                           static_cast<LONG>(colorTexture.GetDesc().Height)};
-    cmdList->RSSetViewports(1, &viewport);
-    cmdList->RSSetScissorRects(1, &scissorRect);
+    SetViewportAndScissor(commandList, colorTexture.GetDesc().Width, colorTexture.GetDesc().Height);
 
     const D3D12_CPU_DESCRIPTOR_HANDLE colorRtv = colorTexture.GetRtvHandle();
     const D3D12_CPU_DESCRIPTOR_HANDLE depthDsv = depthTexture.GetDsvHandle();

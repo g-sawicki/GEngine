@@ -22,8 +22,6 @@ class GenerateMipsPass {
                   uint32_t inputMip);
 
   private:
-    static PipelineState CreatePipelineState(Device& device);
-
     PipelineState m_PipelineState;
 };
 

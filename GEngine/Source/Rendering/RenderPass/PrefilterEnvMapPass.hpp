@@ -22,8 +22,6 @@ class PrefilterEnvMapPass {
                   float roughness);
 
   private:
-    static PipelineState CreatePipelineState(Device& device);
-
     PipelineState m_PipelineState;
 };
 

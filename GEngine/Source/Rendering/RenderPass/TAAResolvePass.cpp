@@ -6,22 +6,13 @@
 #include "Graphics/D3D12/Buffer.hpp"
 #include "Graphics/D3D12/CommandList.hpp"
 #include "Graphics/D3D12/D3D12Common.hpp"
-#include "Graphics/D3D12/Shader.hpp"
 #include "Interop/TAAResolve.h"
+#include "Rendering/RenderPass/PassHelpers.hpp"
 
 namespace GEngine::RenderPass {
 
-TAAResolvePass::TAAResolvePass(Device& device) : m_PipelineState(CreatePipelineState(device)) {}
-
-PipelineState TAAResolvePass::CreatePipelineState(Device& device) {
-    const Shader computeShader{"Assets/Shaders/taa_resolve_cs.cso"};
-
-    D3D12_COMPUTE_PIPELINE_STATE_DESC psoDesc{
-        .CS = computeShader.GetBytecode(),
-    };
-
-    return PipelineState(device, psoDesc);
-}
+TAAResolvePass::TAAResolvePass(Device& device)
+    : m_PipelineState(CreateComputePipeline(device, "Assets/Shaders/taa_resolve_cs.cso")) {}
 
 void TAAResolvePass::Dispatch(CommandList& commandList, const TAAResolveInputs& inputs, const Buffer& sceneInfoCB,
                               uint32_t width, uint32_t height, float blendFactor, bool historyValid) {

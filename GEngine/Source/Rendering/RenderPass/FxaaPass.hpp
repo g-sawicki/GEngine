@@ -28,8 +28,6 @@ class FxaaPass {
                   uint32_t width, uint32_t height, const FxaaSettings& settings);
 
   private:
-    static PipelineState CreatePipelineState(Device& device);
-
     PipelineState m_PipelineState;
 };
 

@@ -6,23 +6,13 @@
 #include "Graphics/D3D12/Buffer.hpp"
 #include "Graphics/D3D12/CommandList.hpp"
 #include "Graphics/D3D12/D3D12Common.hpp"
-#include "Graphics/D3D12/Shader.hpp"
 #include "Graphics/D3D12/Texture.hpp"
 #include "Interop/Blur.h"
+#include "Rendering/RenderPass/PassHelpers.hpp"
 
 namespace GEngine::RenderPass {
 
-BlurPass::BlurPass(Device& device) : m_PipelineState(CreatePipelineState(device)) {}
-
-PipelineState BlurPass::CreatePipelineState(Device& device) {
-    const Shader computeShader{"Assets/Shaders/blur_cs.cso"};
-
-    D3D12_COMPUTE_PIPELINE_STATE_DESC psoDesc{
-        .CS = computeShader.GetBytecode(),
-    };
-
-    return PipelineState(device, psoDesc);
-}
+BlurPass::BlurPass(Device& device) : m_PipelineState(CreateComputePipeline(device, "Assets/Shaders/blur_cs.cso")) {}
 
 void BlurPass::Dispatch(CommandList& commandList, uint32_t inputSrvIndex, const Texture& outputTexture, bool horizontal,
                         const Buffer& sceneInfoBuffer, D3D12_GPU_VIRTUAL_ADDRESS blurWeights, uint32_t radius) {

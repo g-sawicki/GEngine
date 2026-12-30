@@ -5,22 +5,13 @@
 #include "Core/Utility/Math.hpp"
 #include "Graphics/D3D12/CommandList.hpp"
 #include "Graphics/D3D12/D3D12Common.hpp"
-#include "Graphics/D3D12/Shader.hpp"
 #include "Interop/GenerateMips.h"
+#include "Rendering/RenderPass/PassHelpers.hpp"
 
 namespace GEngine::RenderPass {
 
-GenerateMipsPass::GenerateMipsPass(Device& device) : m_PipelineState(CreatePipelineState(device)) {}
-
-PipelineState GenerateMipsPass::CreatePipelineState(Device& device) {
-    const Shader computeShader{"Assets/Shaders/generate_mips_cs.cso"};
-
-    D3D12_COMPUTE_PIPELINE_STATE_DESC psoDesc{
-        .CS = computeShader.GetBytecode(),
-    };
-
-    return PipelineState(device, psoDesc);
-}
+GenerateMipsPass::GenerateMipsPass(Device& device)
+    : m_PipelineState(CreateComputePipeline(device, "Assets/Shaders/generate_mips_cs.cso")) {}
 
 void GenerateMipsPass::Dispatch(CommandList& commandList, uint32_t inputSrvIndex, uint32_t outputUavIndex,
                                 uint32_t outputSize, uint32_t inputMip) {

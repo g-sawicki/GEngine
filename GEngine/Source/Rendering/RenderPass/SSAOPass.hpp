@@ -32,8 +32,6 @@ class SSAOPass {
     static Buffer CreateSampleOffsetsBuffer(Device& device);
     static Texture CreateRandomVectorTexture(Device& device, UploadEngine& uploadEngine);
 
-    static PipelineState CreatePipelineState(Device& device);
-
     PipelineState m_PipelineState;
 
     Buffer m_SampleOffsetsBuffer;

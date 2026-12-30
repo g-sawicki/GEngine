@@ -156,6 +156,8 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Source/Rendering/RenderPass/GenerateMipsPass.hpp"
     "Source/Rendering/RenderPass/MotionVectorsResolvePass.cpp"
     "Source/Rendering/RenderPass/MotionVectorsResolvePass.hpp"
+    "Source/Rendering/RenderPass/PassHelpers.cpp"
+    "Source/Rendering/RenderPass/PassHelpers.hpp"
     "Source/Rendering/RenderPass/PrefilterEnvMapPass.cpp"
     "Source/Rendering/RenderPass/PrefilterEnvMapPass.hpp"
     "Source/Rendering/RenderPass/ShadowPass.cpp"

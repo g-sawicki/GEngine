@@ -29,8 +29,6 @@ class BloomPass {
                   const BloomSettings& settings);
 
   private:
-    static PipelineState CreatePipelineState(Device& device);
-
     PipelineState m_PipelineState;
 };
 

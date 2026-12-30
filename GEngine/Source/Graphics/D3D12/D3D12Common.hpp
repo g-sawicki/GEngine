@@ -8,6 +8,9 @@ namespace GEngine {
 
 void ThrowIfFailed(HRESULT hr, const std::source_location& loc = std::source_location::current());
 
+void TransitionResource(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* resource, D3D12_RESOURCE_STATES before,
+                        D3D12_RESOURCE_STATES after);
+
 constexpr uint32_t INVALID_BINDLESS_INDEX = 0xFFFFFFFF;
 constexpr uint32_t kCubeFaceCount = 6;
 

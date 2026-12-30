@@ -6,22 +6,12 @@
 #include "Graphics/D3D12/Buffer.hpp"
 #include "Graphics/D3D12/CommandList.hpp"
 #include "Graphics/D3D12/D3D12Common.hpp"
-#include "Graphics/D3D12/Shader.hpp"
 #include "Interop/Fxaa.h"
+#include "Rendering/RenderPass/PassHelpers.hpp"
 
 namespace GEngine::RenderPass {
 
-FxaaPass::FxaaPass(Device& device) : m_PipelineState(CreatePipelineState(device)) {}
-
-PipelineState FxaaPass::CreatePipelineState(Device& device) {
-    const Shader computeShader{"Assets/Shaders/fxaa_cs.cso"};
-
-    D3D12_COMPUTE_PIPELINE_STATE_DESC psoDesc{
-        .CS = computeShader.GetBytecode(),
-    };
-
-    return PipelineState(device, psoDesc);
-}
+FxaaPass::FxaaPass(Device& device) : m_PipelineState(CreateComputePipeline(device, "Assets/Shaders/fxaa_cs.cso")) {}
 
 void FxaaPass::Dispatch(CommandList& commandList, uint32_t inputSrvIndex, uint32_t outputUavIndex,
                         Buffer& sceneInfoBuffer, uint32_t width, uint32_t height, const FxaaSettings& settings) {
