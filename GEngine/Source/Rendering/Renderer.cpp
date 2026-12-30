@@ -2,11 +2,15 @@
 
 #include "Rendering/Renderer.hpp"
 
+#include "Core/UI/UiOverlay.hpp"
 #include "Core/Utility/Math.hpp"
 #include "Interop/Common.h"
 #include "Interop/Light.h"
 #include "Interop/Material.h"
 #include "Rendering/Culling.hpp"
+#include "Rendering/Frustum.hpp"
+#include "Scene/AssetManager.hpp"
+#include "Scene/Scene.hpp"
 #include "UI/ImGui/Backends/D3D12/ImGuiD3D12RendererBackend.hpp"
 
 #include <algorithm>

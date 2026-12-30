@@ -1,9 +1,10 @@
 #pragma once
 
 #include "Graphics/D3D12/Buffer.hpp"
-#include "Graphics/D3D12/Device.hpp"
 
 namespace GEngine {
+
+class Device;
 
 struct LinearAllocation {
     void* CpuAddress{};

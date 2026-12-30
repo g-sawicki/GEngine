@@ -5,7 +5,6 @@
 #include "Graphics/D3D12/CommandList.hpp"
 #include "Graphics/D3D12/CommandQueue.hpp"
 #include "Graphics/D3D12/Fence.hpp"
-#include "Graphics/D3D12/Texture.hpp"
 
 #include <wrl/client.h>
 
@@ -14,6 +13,10 @@
 #include <vector>
 
 namespace GEngine {
+
+class Device;
+class Texture;
+struct SubresourceData;
 
 class UploadEngine {
   public:

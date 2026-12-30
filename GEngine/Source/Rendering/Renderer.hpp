@@ -1,9 +1,5 @@
 #pragma once
 
-#include "Scene/AssetManager.hpp"
-#include "Scene/Scene.hpp"
-
-#include "Core/UI/UiOverlay.hpp"
 #include "Core/Utility/Defines.hpp"
 #include "Graphics/D3D12/Buffer.hpp"
 #include "Graphics/D3D12/CommandList.hpp"
@@ -32,7 +28,7 @@
 #include "Rendering/RenderPass/ToneMapPass.hpp"
 #include "Rendering/SkyboxRenderer.hpp"
 #include "Rendering/UploadEngine.hpp"
-#include "UI/ImGui/ImGuiBackend.hpp"
+#include "Scene/EntityRegistry.hpp"
 
 #include <array>
 #include <memory>
@@ -42,6 +38,14 @@
 #include <vector>
 
 namespace GEngine {
+
+namespace UI {
+class ImGuiRendererBackend;
+class Overlay;
+} // namespace UI
+
+class AssetManager;
+class Scene;
 
 enum class RenderMode : uint8_t {
     Forward,

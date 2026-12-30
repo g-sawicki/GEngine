@@ -3,8 +3,11 @@
 #include "BlurPass.hpp"
 
 #include "Core/Utility/Math.hpp"
+#include "Graphics/D3D12/Buffer.hpp"
+#include "Graphics/D3D12/CommandList.hpp"
 #include "Graphics/D3D12/D3D12Common.hpp"
 #include "Graphics/D3D12/Shader.hpp"
+#include "Graphics/D3D12/Texture.hpp"
 #include "Interop/Blur.h"
 
 namespace GEngine::RenderPass {

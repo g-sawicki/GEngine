@@ -2,9 +2,13 @@
 
 #include "ForwardLightingPass.hpp"
 
+#include "Graphics/D3D12/Buffer.hpp"
+#include "Graphics/D3D12/CommandList.hpp"
 #include "Graphics/D3D12/D3D12Common.hpp"
 #include "Graphics/D3D12/Shader.hpp"
+#include "Graphics/D3D12/Texture.hpp"
 #include "Interop/ForwardLighting.h"
+#include "Rendering/Components.hpp"
 #include "Rendering/DrawMesh.hpp"
 
 namespace GEngine::RenderPass {

@@ -2,21 +2,23 @@
 
 #include "Core/Utility/Defines.hpp"
 #include "Graphics/D3D12/Buffer.hpp"
+#include "Graphics/D3D12/Texture.hpp"
 #include "Rendering/Components.hpp"
 #include "Rendering/RenderPass/BRDFLUTPass.hpp"
 #include "Rendering/RenderPass/CubeMapBakePass.hpp"
 #include "Rendering/RenderPass/GenerateMipsPass.hpp"
 #include "Rendering/RenderPass/PrefilterEnvMapPass.hpp"
 #include "Rendering/RenderPass/SkyboxPass.hpp"
-#include "Scene/Skybox.hpp"
 
 #include <filesystem>
 
 namespace GEngine {
 
+class CommandList;
 class Device;
 class GpuResourceCache;
 class UploadEngine;
+struct Skybox;
 
 class SkyboxRenderer {
   public:

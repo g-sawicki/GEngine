@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Core/Log.hpp"
-#include "Core/UI/UiOverlay.hpp"
 #include "Core/Utility/Defines.hpp"
 #include "Platform/Windows/Window.hpp"
 #include "Rendering/Renderer.hpp"
@@ -13,6 +12,10 @@
 #include <exception>
 
 namespace GEngine {
+
+namespace UI {
+class Overlay;
+}
 
 class Application {
   public:

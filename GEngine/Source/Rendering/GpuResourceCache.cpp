@@ -5,6 +5,7 @@
 #include "Core/Utility/Image.hpp"
 #include "Graphics/D3D12/Texture.hpp"
 #include "Rendering/UploadEngine.hpp"
+#include "Scene/Model.hpp"
 
 namespace GEngine {
 

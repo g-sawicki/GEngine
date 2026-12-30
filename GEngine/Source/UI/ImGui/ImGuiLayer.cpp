@@ -2,6 +2,8 @@
 
 #include "ImGuiLayer.hpp"
 
+#include "ImGuiBackend.hpp"
+
 #include <imgui.h>
 
 namespace {

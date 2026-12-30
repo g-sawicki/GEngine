@@ -4,6 +4,8 @@
 
 #include "Core/Utility/Math.hpp"
 #include "Graphics/D3D12/D3D12Common.hpp"
+#include "Graphics/D3D12/Device.hpp"
+#include "Graphics/D3D12/Texture.hpp"
 
 #include <cstring>
 

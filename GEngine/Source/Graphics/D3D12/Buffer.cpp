@@ -4,6 +4,7 @@
 
 #include "Core/Utility/Math.hpp"
 #include "D3D12Common.hpp"
+#include "Device.hpp"
 
 #include <utility>
 

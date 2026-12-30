@@ -3,7 +3,6 @@
 #include "Core/Utility/Defines.hpp"
 #include "Interop/Material.h"
 #include "Rendering/Components.hpp"
-#include "Scene/Model.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -15,8 +14,12 @@
 namespace GEngine {
 
 class Device;
+class Image;
 class Texture;
 class UploadEngine;
+struct LoadedModel;
+struct Mesh;
+struct TextureSource;
 
 class GpuResourceCache {
   public:

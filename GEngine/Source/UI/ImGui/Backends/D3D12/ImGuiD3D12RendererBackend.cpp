@@ -2,6 +2,10 @@
 
 #include "ImGuiD3D12RendererBackend.hpp"
 
+#include "Graphics/D3D12/CommandQueue.hpp"
+#include "Graphics/D3D12/DescriptorHeap.hpp"
+#include "Graphics/D3D12/Device.hpp"
+
 #include <backends/imgui_impl_dx12.h>
 
 namespace GEngine::UI {

@@ -2,6 +2,7 @@
 
 #include "SwapChain.hpp"
 
+#include "CommandQueue.hpp"
 #include "D3D12Common.hpp"
 
 namespace GEngine {

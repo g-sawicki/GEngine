@@ -1,10 +1,10 @@
 #pragma once
 
-#include "Core/UI/UiOverlay.hpp"
-
 struct ImDrawData;
 
 namespace GEngine::UI {
+
+struct WindowMessage;
 
 class ImGuiPlatformBackend {
   public:

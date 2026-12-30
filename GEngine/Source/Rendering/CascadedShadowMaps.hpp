@@ -1,10 +1,13 @@
 #pragma once
 
-#include "Interop/Light.h"
-#include "Scene/Camera.hpp"
-#include "Scene/Light.hpp"
-
 #include <cstdint>
+
+struct CascadedShadowMapsData;
+
+namespace GEngine {
+class Camera;
+struct DirectionalLight;
+} // namespace GEngine
 
 namespace GEngine::CSM {
 

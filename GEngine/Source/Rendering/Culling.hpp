@@ -1,8 +1,6 @@
 #pragma once
 
 #include "Interop/Light.h"
-#include "Rendering/Components.hpp"
-#include "Rendering/Frustum.hpp"
 
 #include <array>
 #include <cstdint>
@@ -10,6 +8,9 @@
 #include <vector>
 
 namespace GEngine {
+
+struct Frustum;
+struct RenderInstance;
 
 enum class CullFilter : uint8_t {
     All,

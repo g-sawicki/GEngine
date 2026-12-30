@@ -1,8 +1,8 @@
 #pragma once
 
-#include "Camera.hpp"
-
 namespace GEngine {
+
+class Camera;
 
 struct CameraInput {
     bool MoveForward{};

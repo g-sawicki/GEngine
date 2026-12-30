@@ -1,10 +1,11 @@
 #pragma once
 
-#include "CommandQueue.hpp"
 #include "Core/Utility/Defines.hpp"
 #include "Texture.hpp"
 
 namespace GEngine {
+
+class CommandQueue;
 
 class SwapChain {
   public:

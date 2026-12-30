@@ -1,11 +1,18 @@
 #pragma once
 
-#include "Graphics/D3D12/CommandQueue.hpp"
-#include "Graphics/D3D12/DescriptorHeap.hpp"
-#include "Graphics/D3D12/Device.hpp"
 #include "UI/ImGui/ImGuiBackend.hpp"
 
+#include <d3d12.h>
+
+#include <cstdint>
+
 struct ImGui_ImplDX12_InitInfo;
+
+namespace GEngine {
+class CommandQueue;
+class DescriptorHeap;
+class Device;
+} // namespace GEngine
 
 namespace GEngine::UI {
 

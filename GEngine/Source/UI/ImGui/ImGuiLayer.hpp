@@ -1,12 +1,15 @@
 #pragma once
 
-#include "ImGuiBackend.hpp"
+#include "Core/UI/UiOverlay.hpp"
 
 #include <memory>
 
 struct ImGuiContext;
 
 namespace GEngine::UI {
+
+class ImGuiPlatformBackend;
+class ImGuiRendererBackend;
 
 class ImGuiLayer final : public Overlay {
   public:

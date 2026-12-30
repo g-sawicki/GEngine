@@ -1,6 +1,8 @@
 #pragma once
 
-#include "Scene/Model.hpp"
+namespace GEngine {
+struct Mesh;
+}
 
 namespace GEngine::MeshFactory {
 

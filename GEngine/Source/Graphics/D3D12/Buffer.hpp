@@ -2,9 +2,10 @@
 
 #include "Core/Utility/Defines.hpp"
 #include "D3D12Common.hpp"
-#include "Device.hpp"
 
 namespace GEngine {
+
+class Device;
 
 enum class BufferMiscFlags : uint32_t {
     None = 0,

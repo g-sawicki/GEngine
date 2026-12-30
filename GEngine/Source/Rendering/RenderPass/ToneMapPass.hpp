@@ -1,11 +1,14 @@
 #pragma once
 
 #include "Core/Utility/Defines.hpp"
-#include "Graphics/D3D12/Buffer.hpp"
-#include "Graphics/D3D12/CommandList.hpp"
-#include "Graphics/D3D12/Device.hpp"
 #include "Graphics/D3D12/PipelineState.hpp"
 #include "Interop/ToneMap.h"
+
+namespace GEngine {
+class Buffer;
+class CommandList;
+class Device;
+} // namespace GEngine
 
 namespace GEngine::RenderPass {
 

@@ -4,12 +4,16 @@
 #include "Model.hpp"
 
 #include <assimp/material.h>
-#include <assimp/scene.h>
 
 #include <expected>
 #include <filesystem>
 #include <string>
 #include <unordered_map>
+
+struct aiMesh;
+struct aiNode;
+struct aiScene;
+struct aiTexture;
 
 namespace GEngine {
 

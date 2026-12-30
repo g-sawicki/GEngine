@@ -2,6 +2,8 @@
 
 #include "MeshFactory.hpp"
 
+#include "Scene/Model.hpp"
+
 #include <cmath>
 
 namespace GEngine::MeshFactory {

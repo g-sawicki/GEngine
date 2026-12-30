@@ -3,6 +3,7 @@
 #include "CommandQueue.hpp"
 
 #include "D3D12Common.hpp"
+#include "Device.hpp"
 
 namespace GEngine {
 

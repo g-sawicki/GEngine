@@ -2,6 +2,10 @@
 
 #include "CascadedShadowMaps.hpp"
 
+#include "Interop/Light.h"
+#include "Scene/Camera.hpp"
+#include "Scene/Light.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cassert>

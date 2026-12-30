@@ -1,9 +1,10 @@
 #pragma once
 
 #include "Core/Utility/Defines.hpp"
-#include "Device.hpp"
 
 namespace GEngine {
+
+class Device;
 
 class CommandQueue {
   public:

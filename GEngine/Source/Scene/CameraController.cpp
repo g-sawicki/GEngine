@@ -2,6 +2,8 @@
 
 #include "CameraController.hpp"
 
+#include "Camera.hpp"
+
 #include <cmath>
 
 namespace GEngine {

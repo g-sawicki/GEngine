@@ -2,6 +2,9 @@
 
 #include "Rendering/Culling.hpp"
 
+#include "Rendering/Components.hpp"
+#include "Rendering/Frustum.hpp"
+
 #include <algorithm>
 
 namespace GEngine {

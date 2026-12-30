@@ -1,13 +1,9 @@
 #pragma once
 
 #include "Core/Utility/Defines.hpp"
-#include "Graphics/D3D12/Buffer.hpp"
-#include "Graphics/D3D12/CommandList.hpp"
-#include "Graphics/D3D12/Device.hpp"
 #include "Graphics/D3D12/PipelineState.hpp"
 #include "Graphics/D3D12/Texture.hpp"
 #include "Interop/GBuffer.h"
-#include "Rendering/Components.hpp"
 
 #include <d3d12.h>
 
@@ -16,6 +12,13 @@
 #include <cstdint>
 #include <span>
 #include <utility>
+
+namespace GEngine {
+class Buffer;
+class CommandList;
+class Device;
+struct MeshBatch;
+} // namespace GEngine
 
 namespace GEngine::RenderPass {
 

@@ -3,6 +3,7 @@
 #include "RootSignature.hpp"
 
 #include "D3D12Common.hpp"
+#include "Device.hpp"
 
 #include <d3dcompiler.h>
 

@@ -3,12 +3,15 @@
 #include "Rendering/SkyboxRenderer.hpp"
 
 #include "Core/Utility/Image.hpp"
+#include "Graphics/D3D12/CommandList.hpp"
 #include "Graphics/D3D12/D3D12Common.hpp"
+#include "Graphics/D3D12/Device.hpp"
 #include "Interop/CubeMapBake.h"
 #include "Interop/PrefilterEnvMap.h"
 #include "Rendering/GpuResourceCache.hpp"
 #include "Rendering/MeshFactory.hpp"
 #include "Rendering/UploadEngine.hpp"
+#include "Scene/Skybox.hpp"
 
 #include <bit>
 #include <cstring>

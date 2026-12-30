@@ -1,11 +1,12 @@
 #pragma once
 
 #include "Core/Utility/Defines.hpp"
-#include "Device.hpp"
 
 #include <filesystem>
 
 namespace GEngine {
+
+class Device;
 
 class RootSignature {
   public:
