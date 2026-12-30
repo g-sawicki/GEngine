@@ -9,61 +9,13 @@
 namespace GEngine::RenderPass {
 
 CubeMapBakePass::CubeMapBakePass(Device& device, DXGI_FORMAT outputFormat)
-    : m_RootSignature(CreateRootSignature(device)),
-      m_EquirectangularToCubePipeline(
-          CreatePipelineState(device, m_RootSignature, "Assets/Shaders/equirectangular_to_cubemap_vs.cso",
-                              "Assets/Shaders/equirectangular_to_cubemap_ps.cso", outputFormat)),
-      m_IrradianceConvolutionPipeline(CreatePipelineState(device, m_RootSignature,
-                                                          "Assets/Shaders/cubemap_convolution_vs.cso",
+    : m_EquirectangularToCubePipeline(CreatePipelineState(device, "Assets/Shaders/equirectangular_to_cubemap_vs.cso",
+                                                          "Assets/Shaders/equirectangular_to_cubemap_ps.cso",
+                                                          outputFormat)),
+      m_IrradianceConvolutionPipeline(CreatePipelineState(device, "Assets/Shaders/cubemap_convolution_vs.cso",
                                                           "Assets/Shaders/cubemap_convolution_ps.cso", outputFormat)) {}
 
-RootSignature CubeMapBakePass::CreateRootSignature(Device& device) {
-    CD3DX12_ROOT_PARAMETER1 rootParams[2]{};
-    rootParams[0].InitAsConstants(RootConstantCount<CubeMapBakeConstants>, 0);
-    rootParams[1].InitAsConstantBufferView(1);
-
-    D3D12_STATIC_SAMPLER_DESC staticSamplers[2]{
-        {
-            .Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR,
-            .AddressU = D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
-            .AddressV = D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
-            .AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
-            .MipLODBias = 0.0f,
-            .MaxAnisotropy = 1,
-            .ComparisonFunc = D3D12_COMPARISON_FUNC_ALWAYS,
-            .MinLOD = 0.0f,
-            .MaxLOD = 0.0f,
-            .ShaderRegister = 0,
-            .ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL,
-        },
-        {
-            .Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR,
-            .AddressU = D3D12_TEXTURE_ADDRESS_MODE_WRAP,
-            .AddressV = D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
-            .AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
-            .MipLODBias = 0.0f,
-            .MaxAnisotropy = 1,
-            .ComparisonFunc = D3D12_COMPARISON_FUNC_ALWAYS,
-            .MinLOD = 0.0f,
-            .MaxLOD = 0.0f,
-            .ShaderRegister = 1,
-            .ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL,
-        },
-    };
-
-    D3D12_ROOT_SIGNATURE_DESC1 rootSigDesc{};
-    rootSigDesc.NumParameters = static_cast<UINT>(std::size(rootParams));
-    rootSigDesc.pParameters = rootParams;
-    rootSigDesc.NumStaticSamplers = static_cast<UINT>(std::size(staticSamplers));
-    rootSigDesc.pStaticSamplers = staticSamplers;
-    rootSigDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT |
-                        D3D12_ROOT_SIGNATURE_FLAG_CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED;
-
-    return RootSignature(device, rootSigDesc);
-}
-
-PipelineState CubeMapBakePass::CreatePipelineState(Device& device, const RootSignature& rootSignature,
-                                                   const std::filesystem::path& vertexShaderPath,
+PipelineState CubeMapBakePass::CreatePipelineState(Device& device, const std::filesystem::path& vertexShaderPath,
                                                    const std::filesystem::path& pixelShaderPath,
                                                    DXGI_FORMAT outputFormat) {
     D3D12_INPUT_ELEMENT_DESC inputLayout[] = {
@@ -81,7 +33,6 @@ PipelineState CubeMapBakePass::CreatePipelineState(Device& device, const RootSig
     depthStencilState.DepthEnable = FALSE;
 
     D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{
-        .pRootSignature = rootSignature.Get(),
         .VS = vertexShader.GetBytecode(),
         .PS = pixelShader.GetBytecode(),
         .BlendState = CD3DX12_BLEND_DESC(D3D12_DEFAULT),
@@ -129,7 +80,6 @@ void CubeMapBakePass::RenderCubeFaces(CommandList& commandList, PipelineState& p
     cmdList->RSSetViewports(1, &viewport);
     cmdList->RSSetScissorRects(1, &scissorRect);
 
-    cmdList->SetGraphicsRootSignature(m_RootSignature.Get());
     cmdList->SetPipelineState(pipelineState.Get());
     cmdList->SetGraphicsRootConstantBufferView(1, cubeFaceCameraBuffer.GetGPUVirtualAddress());
 

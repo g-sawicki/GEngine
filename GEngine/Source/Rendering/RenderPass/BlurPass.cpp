@@ -8,28 +8,12 @@
 
 namespace GEngine::RenderPass {
 
-BlurPass::BlurPass(Device& device)
-    : m_RootSignature(CreateRootSignature(device)), m_PipelineState(CreatePipelineState(device, m_RootSignature)) {}
+BlurPass::BlurPass(Device& device) : m_PipelineState(CreatePipelineState(device)) {}
 
-RootSignature BlurPass::CreateRootSignature(Device& device) {
-    CD3DX12_ROOT_PARAMETER1 rootParams[3]{};
-    rootParams[0].InitAsConstants(RootConstantCount<BlurConstants>, 0);
-    rootParams[1].InitAsConstantBufferView(1);
-    rootParams[2].InitAsConstantBufferView(2);
-
-    D3D12_ROOT_SIGNATURE_DESC1 rootSigDesc{};
-    rootSigDesc.NumParameters = static_cast<UINT>(std::size(rootParams));
-    rootSigDesc.pParameters = rootParams;
-    rootSigDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED;
-
-    return RootSignature(device, rootSigDesc);
-}
-
-PipelineState BlurPass::CreatePipelineState(Device& device, const RootSignature& rootSignature) {
+PipelineState BlurPass::CreatePipelineState(Device& device) {
     const Shader computeShader{"Assets/Shaders/blur_cs.cso"};
 
     D3D12_COMPUTE_PIPELINE_STATE_DESC psoDesc{
-        .pRootSignature = rootSignature.Get(),
         .CS = computeShader.GetBytecode(),
     };
 
@@ -50,7 +34,6 @@ void BlurPass::Dispatch(CommandList& commandList, uint32_t inputSrvIndex, const 
     const UINT groupCountX = DivideRoundUp(outputTexture.GetDesc().Width, 8u);
     const UINT groupCountY = DivideRoundUp(outputTexture.GetDesc().Height, 8u);
 
-    cmdList->SetComputeRootSignature(m_RootSignature.Get());
     cmdList->SetPipelineState(m_PipelineState.Get());
     cmdList->SetComputeRoot32BitConstants(0, RootConstantCount<BlurConstants>, &constants, 0);
     cmdList->SetComputeRootConstantBufferView(1, sceneInfoBuffer.GetGPUVirtualAddress());

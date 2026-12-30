@@ -1,5 +1,6 @@
 #include "Interop/Common.h"
 #include "Interop/Skybox.h"
+#include "root_signature.hlsli"
 
 struct VSInput {
     float3 position : POSITION;
@@ -12,9 +13,9 @@ struct PSInput {
 
 ConstantBuffer<SkyboxConstants> constantsCB : register(b0);
 ConstantBuffer<SceneInfo> sceneInfoCB : register(b1);
-SamplerState texSampler : register(s0);
 
 [shader("vertex")]
+[RootSignature(ROOT_SIGNATURE)]
 PSInput VSMain(VSInput input) {
     float3 worldDir = input.position;
 
@@ -26,7 +27,8 @@ PSInput VSMain(VSInput input) {
 }
 
 [shader("pixel")]
+[RootSignature(ROOT_SIGNATURE)]
 float4 PSMain(PSInput input) : SV_TARGET {
     TextureCube skyboxTexture = ResourceDescriptorHeap[constantsCB.SkyboxIndex];
-    return skyboxTexture.Sample(texSampler, input.worldDir);
+    return skyboxTexture.Sample(linearWrapSampler, input.worldDir);
 }

@@ -1,6 +1,7 @@
 #include "Interop/BRDFLUT.h"
 #include "brdf.hlsli"
 #include "math.hlsli"
+#include "root_signature.hlsli"
 
 ConstantBuffer<BRDFLUTConstants> constantsCB : register(b0);
 
@@ -31,6 +32,7 @@ float2 IntegrateBRDF(float NdotV, float roughness) {
 }
 
 [shader("compute")]
+[RootSignature(ROOT_SIGNATURE)]
 [numthreads(8, 8, 1)]
 void BRDFLUTCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     RWTexture2D<float2> outputTexture = ResourceDescriptorHeap[constantsCB.OutputIndex];

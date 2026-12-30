@@ -4,7 +4,6 @@
 #include "Graphics/D3D12/CommandList.hpp"
 #include "Graphics/D3D12/Device.hpp"
 #include "Graphics/D3D12/PipelineState.hpp"
-#include "Graphics/D3D12/RootSignature.hpp"
 
 #include <cstdint>
 
@@ -20,10 +19,8 @@ class PrefilterEnvMapPass {
                   float roughness);
 
   private:
-    static RootSignature CreateRootSignature(Device& device);
-    static PipelineState CreatePipelineState(Device& device, const RootSignature& rootSignature);
+    static PipelineState CreatePipelineState(Device& device);
 
-    RootSignature m_RootSignature;
     PipelineState m_PipelineState;
 };
 

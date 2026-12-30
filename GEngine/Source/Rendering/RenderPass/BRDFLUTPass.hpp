@@ -4,7 +4,6 @@
 #include "Graphics/D3D12/CommandList.hpp"
 #include "Graphics/D3D12/Device.hpp"
 #include "Graphics/D3D12/PipelineState.hpp"
-#include "Graphics/D3D12/RootSignature.hpp"
 
 #include <cstdint>
 
@@ -19,10 +18,8 @@ class BRDFLUTPass {
     void Dispatch(CommandList& commandList, uint32_t outputUAVIndex, uint32_t outputSize);
 
   private:
-    static RootSignature CreateRootSignature(Device& device);
-    static PipelineState CreatePipelineState(Device& device, const RootSignature& rootSignature);
+    static PipelineState CreatePipelineState(Device& device);
 
-    RootSignature m_RootSignature;
     PipelineState m_PipelineState;
 };
 

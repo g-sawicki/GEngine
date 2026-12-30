@@ -1,12 +1,13 @@
 #include "Interop/Common.h"
 #include "Interop/TAAResolve.h"
 #include "math.hlsli"
+#include "root_signature.hlsli"
 
 ConstantBuffer<TAAResolveConstants> constantsCB : register(b0);
 ConstantBuffer<SceneInfo> sceneInfoCB : register(b1);
-SamplerState linearClampSampler : register(s0);
 
 [shader("compute")]
+[RootSignature(ROOT_SIGNATURE)]
 [numthreads(8, 8, 1)]
 void TAAResolveCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     const uint2 pixelCoords = dispatchThreadId.xy;

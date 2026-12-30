@@ -1,6 +1,7 @@
 #include "cubemap_bake.hlsli"
 
 [shader("pixel")]
+[RootSignature(ROOT_SIGNATURE)]
 float4 PSMain(PSInput input) : SV_TARGET {
     TextureCube<float3> environmentTexture = ResourceDescriptorHeap[constantsCB.InputIndex];
 
@@ -19,7 +20,7 @@ float4 PSMain(PSInput input) : SV_TARGET {
         for (float theta = 0.0f; theta < PI * 0.5f; theta += sampleDelta) {
             const float3 tangentSample = float3(sin(theta) * cos(phi), sin(theta) * sin(phi), cos(theta));
             const float3 sampleVec = tangentSample.x * tangent + tangentSample.y * bitangent + tangentSample.z * normal;
-            irradiance += environmentTexture.Sample(texSampler, sampleVec) * cos(theta) * sin(theta);
+            irradiance += environmentTexture.SampleLevel(linearClampSampler, sampleVec, 0.0f) * cos(theta) * sin(theta);
             ++sampleCount;
         }
     }

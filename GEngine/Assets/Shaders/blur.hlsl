@@ -1,12 +1,14 @@
 #include "Interop/Common.h"
 #include "Interop/Blur.h"
 #include "Interop/BlurKernel.h"
+#include "root_signature.hlsli"
 
 ConstantBuffer<BlurConstants> constantsCB : register(b0);
 ConstantBuffer<SceneInfo> sceneInfoCB : register(b1);
 ConstantBuffer<BlurWeights> blurWeightsCB : register(b2);
 
 [shader("compute")]
+[RootSignature(ROOT_SIGNATURE)]
 [numthreads(8, 8, 1)]
 void BlurCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     const uint2 pixelCoords = dispatchThreadId.xy;

@@ -1,5 +1,7 @@
 #include "cubemap_bake.hlsli"
 
+SamplerState equirectSampler : register(s0);
+
 float2 DirectionToEquirectUV(float3 direction) {
     // horizontal angle in [-pi, pi]
     const float theta = atan2(direction.z, direction.x);
@@ -9,6 +11,7 @@ float2 DirectionToEquirectUV(float3 direction) {
 }
 
 [shader("pixel")]
+[RootSignature(ROOT_SIGNATURE)]
 float4 PSMain(PSInput input) : SV_TARGET {
     Texture2D<float3> inputTexture = ResourceDescriptorHeap[constantsCB.InputIndex];
 

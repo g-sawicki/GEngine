@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Interop/RootSignature.h"
+
 #include <type_traits>
 
 namespace GEngine {
@@ -14,7 +16,8 @@ constexpr uint32_t INVALID_BINDLESS_INDEX = 0xFFFFFFFF;
 constexpr uint32_t kCubeFaceCount = 6;
 
 template <typename T>
-    requires(std::is_trivially_copyable_v<T> && sizeof(T) % sizeof(uint32_t) == 0)
+    requires(std::is_trivially_copyable_v<T> && sizeof(T) % sizeof(uint32_t) == 0 &&
+             sizeof(T) <= MAX_ROOT_CONSTANTS * sizeof(uint32_t))
 inline constexpr uint32_t RootConstantCount = sizeof(T) / sizeof(uint32_t);
 
 } // namespace GEngine

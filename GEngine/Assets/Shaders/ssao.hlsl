@@ -1,15 +1,16 @@
 #include "Interop/Common.h"
 #include "Interop/SSAO.h"
 #include "math.hlsli"
+#include "root_signature.hlsli"
 
 #define KERNEL_SIZE 16
 
 ConstantBuffer<SSAOConstants> constantsCB : register(b0);
 ConstantBuffer<SceneInfo> sceneInfoCB : register(b1);
 ConstantBuffer<SampleData> samplesDataCB : register(b2);
-SamplerState wrapSampler : register(s0);
 
 [shader("compute")]
+[RootSignature(ROOT_SIGNATURE)]
 [numthreads(8, 8, 1)]
 void SSAOCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     Texture2D<float3> normalTexture = ResourceDescriptorHeap[constantsCB.NormalIndex];
@@ -28,7 +29,7 @@ void SSAOCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     const float3 viewPosition = DepthReprojection(depth, uv, sceneInfoCB.inverseJitteredProjection);
 
     const float2 noiseUV = uv * resolution / float(kRandomVectorTextureSize);
-    const float3 randomVector = randomVectorTexture.SampleLevel(wrapSampler, noiseUV, 0.0f);
+    const float3 randomVector = randomVectorTexture.SampleLevel(pointWrapSampler, noiseUV, 0.0f);
 
     const float3 viewNormal = normalize(mul(worldNormal, (float3x3)sceneInfoCB.view));
     

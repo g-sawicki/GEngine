@@ -3,6 +3,7 @@
 # Shaders
 include("${CMAKE_SOURCE_DIR}/cmake/ShaderCompiler.cmake")
 set(SHADER_GEN_DIR "${CMAKE_CURRENT_BINARY_DIR}/Assets/Shaders")
+compile_shader("root_signature.hlsli" "ROOT_SIGNATURE" "rootsig_1_1" "root_signature.cso")
 compile_shader("cubemap_convolution.hlsl" "VSMain" "vs_6_6" "cubemap_convolution_vs.cso")
 compile_shader("cubemap_convolution.hlsl" "PSMain" "ps_6_6" "cubemap_convolution_ps.cso")
 compile_shader("default.hlsl" "VSMain" "vs_6_6" "default_vs.cso")
@@ -28,6 +29,7 @@ compile_shader("equirectangular_to_cubemap.hlsl" "VSMain" "vs_6_6" "equirectangu
 compile_shader("equirectangular_to_cubemap.hlsl" "PSMain" "ps_6_6" "equirectangular_to_cubemap_ps.cso")
 
 set(GENGINE_SHADERS
+    "${SHADER_GEN_DIR}/root_signature.cso"
     "${SHADER_GEN_DIR}/cubemap_convolution_vs.cso"
     "${SHADER_GEN_DIR}/cubemap_convolution_ps.cso"
     "${SHADER_GEN_DIR}/default_vs.cso"
@@ -74,6 +76,7 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Assets/Shaders/Interop/Light.h"
     "Assets/Shaders/Interop/Material.h"
     "Assets/Shaders/Interop/PrefilterEnvMap.h"
+    "Assets/Shaders/Interop/RootSignature.h"
     "Assets/Shaders/Interop/ShadowPass.h"
     "Assets/Shaders/Interop/Skybox.h"
     "Assets/Shaders/Interop/SSAO.h"

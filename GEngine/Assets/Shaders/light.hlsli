@@ -5,6 +5,7 @@
 #include "Interop/Light.h"
 #include "Interop/PrefilterEnvMap.h"
 #include "brdf.hlsli"
+#include "root_signature.hlsli"
 
 uint SelectCascade(CascadedShadowMapsData csmData, float viewDepth) {
     const uint3 exceeded = uint3(viewDepth > csmData.cascadeSplits.xyz);
@@ -12,8 +13,7 @@ uint SelectCascade(CascadedShadowMapsData csmData, float viewDepth) {
     return min(cascade, max(csmData.cascadeCount, 1u) - 1);
 }
 
-float SampleCascadeShadow(CascadedShadowMapsData csmData, SamplerComparisonState shadowSampler, float3 worldPos,
-                          Texture2DArray shadowMap, uint cascade) {
+float SampleCascadeShadow(CascadedShadowMapsData csmData, float3 worldPos, Texture2DArray shadowMap, uint cascade) {
     float4 positionLightSpace = mul(float4(worldPos, 1.0f), csmData.lightViewProjection[cascade]);
     float3 ndc = positionLightSpace.xyz / positionLightSpace.w;
     float2 uv = float2(ndc.x * 0.5f + 0.5f, 1.0f - (ndc.y * 0.5f + 0.5f));
@@ -32,20 +32,20 @@ float SampleCascadeShadow(CascadedShadowMapsData csmData, SamplerComparisonState
     return shadow / 9.0f;
 }
 
-float ComputeShadow(CascadedShadowMapsData csmData, SamplerComparisonState shadowSampler, float3 cameraPosition,
-                    float3 cameraForward, float3 worldPos, Texture2DArray shadowMap) {
+float ComputeShadow(CascadedShadowMapsData csmData, float3 cameraPosition, float3 cameraForward, float3 worldPos,
+                    Texture2DArray shadowMap) {
     if (!csmData.shadowEnabled || csmData.cascadeCount == 0)
         return 1.0f;
 
     float viewDepth = dot(worldPos - cameraPosition, cameraForward);
     uint cascade = SelectCascade(csmData, viewDepth);
 
-    float shadow = SampleCascadeShadow(csmData, shadowSampler, worldPos, shadowMap, cascade);
+    float shadow = SampleCascadeShadow(csmData, worldPos, shadowMap, cascade);
     if (cascade < csmData.cascadeCount - 1) {
         const float split = csmData.cascadeSplits[cascade];
         const float blendStart = split * 0.8f;
         const float blend = saturate((viewDepth - blendStart) / max(split - blendStart, 1e-6f));
-        shadow = lerp(shadow, SampleCascadeShadow(csmData, shadowSampler, worldPos, shadowMap, cascade + 1), blend);
+        shadow = lerp(shadow, SampleCascadeShadow(csmData, worldPos, shadowMap, cascade + 1), blend);
     }
 
     return shadow;
@@ -99,8 +99,8 @@ float3 CalculateDirectLighting(uint32_t lightIndex, uint32_t lightCount, float3 
     return result;
 }
 
-float3 CalculateIndirectLighting(SceneInfo sceneInfo, SamplerState iblSampler, float3 normal, float3 viewDir,
-                                 Material material, float ambientOcclusion) {
+float3 CalculateIndirectLighting(SceneInfo sceneInfo, float3 normal, float3 viewDir, Material material,
+                                 float ambientOcclusion) {
     if (sceneInfo.irradianceIndex == kInvalidBindlessIndex)
         return 0.0f;
 
@@ -111,10 +111,10 @@ float3 CalculateIndirectLighting(SceneInfo sceneInfo, SamplerState iblSampler, f
     float NdotV = saturate(dot(normal, viewDir));
     float3 R = reflect(-viewDir, normal);
 
-    const float3 irradiance = irradianceTexture.SampleLevel(iblSampler, normal, 0.0f).rgb;
+    const float3 irradiance = irradianceTexture.SampleLevel(linearClampSampler, normal, 0.0f).rgb;
     const float prefilteredMip = material.roughness * (kPrefilteredEnvMapMipCount - 1);
-    const float3 prefilteredColor = prefilteredEnvMapTexture.SampleLevel(iblSampler, R, prefilteredMip).rgb;
-    const float2 envBRDF = brdfLUTTexture.SampleLevel(iblSampler, float2(NdotV, material.roughness), 0.0f).rg;
+    const float3 prefilteredColor = prefilteredEnvMapTexture.SampleLevel(linearClampSampler, R, prefilteredMip).rgb;
+    const float2 envBRDF = brdfLUTTexture.SampleLevel(linearClampSampler, float2(NdotV, material.roughness), 0.0f).rg;
 
     return IndirectLighting(material, NdotV, ambientOcclusion, irradiance, prefilteredColor, envBRDF);
 }

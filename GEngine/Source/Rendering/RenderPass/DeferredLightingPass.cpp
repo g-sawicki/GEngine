@@ -9,56 +9,12 @@
 
 namespace GEngine::RenderPass {
 
-DeferredLightingPass::DeferredLightingPass(Device& device)
-    : m_RootSignature(CreateRootSignature(device)), m_PipelineState(CreatePipelineState(device, m_RootSignature)) {}
+DeferredLightingPass::DeferredLightingPass(Device& device) : m_PipelineState(CreatePipelineState(device)) {}
 
-RootSignature DeferredLightingPass::CreateRootSignature(Device& device) {
-    CD3DX12_ROOT_PARAMETER1 rootParams[3]{};
-    rootParams[0].InitAsConstants(RootConstantCount<DeferredLightingConstants>, 0);
-    rootParams[1].InitAsConstantBufferView(1);
-    rootParams[2].InitAsConstantBufferView(2);
-
-    D3D12_STATIC_SAMPLER_DESC staticSamplers[2]{};
-    staticSamplers[0] = D3D12_STATIC_SAMPLER_DESC{
-        .Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR,
-        .AddressU = D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
-        .AddressV = D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
-        .AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
-        .ComparisonFunc = D3D12_COMPARISON_FUNC_ALWAYS,
-        .MaxLOD = D3D12_FLOAT32_MAX,
-        .ShaderRegister = 0,
-        .ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL,
-    };
-    staticSamplers[1] = D3D12_STATIC_SAMPLER_DESC{
-        .Filter = D3D12_FILTER_COMPARISON_MIN_MAG_MIP_LINEAR,
-        .AddressU = D3D12_TEXTURE_ADDRESS_MODE_BORDER,
-        .AddressV = D3D12_TEXTURE_ADDRESS_MODE_BORDER,
-        .AddressW = D3D12_TEXTURE_ADDRESS_MODE_BORDER,
-        .MipLODBias = 0.0f,
-        .MaxAnisotropy = 1,
-        .ComparisonFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL,
-        .BorderColor = D3D12_STATIC_BORDER_COLOR_OPAQUE_WHITE,
-        .MinLOD = 0.0f,
-        .MaxLOD = 0.0f,
-        .ShaderRegister = 1,
-        .ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL,
-    };
-
-    D3D12_ROOT_SIGNATURE_DESC1 rootSigDesc{};
-    rootSigDesc.NumParameters = static_cast<UINT>(std::size(rootParams));
-    rootSigDesc.pParameters = rootParams;
-    rootSigDesc.NumStaticSamplers = static_cast<UINT>(std::size(staticSamplers));
-    rootSigDesc.pStaticSamplers = staticSamplers;
-    rootSigDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED;
-
-    return RootSignature(device, rootSigDesc);
-}
-
-PipelineState DeferredLightingPass::CreatePipelineState(Device& device, const RootSignature& rootSignature) {
+PipelineState DeferredLightingPass::CreatePipelineState(Device& device) {
     const Shader computeShader{"Assets/Shaders/deferred_lighting_cs.cso"};
 
     D3D12_COMPUTE_PIPELINE_STATE_DESC psoDesc{
-        .pRootSignature = rootSignature.Get(),
         .CS = computeShader.GetBytecode(),
     };
 
@@ -85,7 +41,6 @@ void DeferredLightingPass::Dispatch(CommandList& commandList, uint32_t albedoInd
     const UINT groupCountX = DivideRoundUp(width, 8u);
     const UINT groupCountY = DivideRoundUp(height, 8u);
 
-    cmdList->SetComputeRootSignature(m_RootSignature.Get());
     cmdList->SetPipelineState(m_PipelineState.Get());
     cmdList->SetComputeRoot32BitConstants(0, RootConstantCount<DeferredLightingConstants>, &constants, 0);
     cmdList->SetComputeRootConstantBufferView(1, sceneInfoCB.GetGPUVirtualAddress());

@@ -2,11 +2,13 @@
 #include "Interop/GBuffer.h"
 #include "Interop/MotionVectorsResolve.h"
 #include "math.hlsli"
+#include "root_signature.hlsli"
 
 ConstantBuffer<MotionVectorsResolveConstants> constantsCB : register(b0);
 ConstantBuffer<SceneInfo> sceneInfoCB : register(b1);
 
 [shader("compute")]
+[RootSignature(ROOT_SIGNATURE)]
 [numthreads(8, 8, 1)]
 void MotionVectorsResolveCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     const uint2 pixelCoords = dispatchThreadId.xy;

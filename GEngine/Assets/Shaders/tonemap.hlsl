@@ -1,9 +1,11 @@
 #include "Interop/Common.h"
 #include "Interop/ToneMap.h"
 #include "math.hlsli"
+#include "root_signature.hlsli"
 
 ConstantBuffer<ToneMapConstants> constantsCB : register(b0);
 ConstantBuffer<SceneInfo> sceneInfoCB : register(b1);
+
 // https://64.github.io/tonemapping
 float3 ReinhardToneMap(float3 color) {
     const float luminance = Luminance(color);
@@ -59,6 +61,7 @@ float3 ACESFitted(float3 color) {
 }
 
 [shader("compute")]
+[RootSignature(ROOT_SIGNATURE)]
 [numthreads(8, 8, 1)]
 void ToneMapCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     const uint2 pixelCoords = dispatchThreadId.xy;
@@ -88,6 +91,5 @@ void ToneMapCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     }
 
     color = pow(color, 1.0f / 2.2f);
-    // Gamma-space luma in alpha, read by FXAA.
-    outputTexture[pixelCoords] = float4(color, Luminance(color));
+    outputTexture[pixelCoords] = float4(color, Luminance(color)); // Gamma-space luma in alpha
 }

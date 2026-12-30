@@ -1,9 +1,9 @@
 #include "Interop/PrefilterEnvMap.h"
 #include "brdf.hlsli"
 #include "math.hlsli"
+#include "root_signature.hlsli"
 
 ConstantBuffer<PrefilterEnvMapConstants> constantsCB : register(b0);
-SamplerState texSampler : register(s0);
 
 static const uint kSampleCount = 1024;
 
@@ -31,6 +31,7 @@ float3 CubeFaceDirection(uint face, float2 uv) {
 }
 
 [shader("compute")]
+[RootSignature(ROOT_SIGNATURE)]
 [numthreads(8, 8, 1)]
 void PrefilterEnvMapCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     TextureCube<float3> inputTexture = ResourceDescriptorHeap[constantsCB.InputIndex];
@@ -58,7 +59,7 @@ void PrefilterEnvMapCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
         if (NdotL > 0.0f) {
             float NdotH = saturate(dot(N, H));
             const float mipLevel = GetMipLevel(NdotH, roughness, inputWidth);
-            prefilteredColor += inputTexture.SampleLevel(texSampler, L, mipLevel) * NdotL;
+            prefilteredColor += inputTexture.SampleLevel(linearClampSampler, L, mipLevel) * NdotL;
             totalWeight += NdotL;
         }
     }

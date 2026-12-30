@@ -3,11 +3,13 @@
 #include "Core/Utility/Defines.hpp"
 #include "Device.hpp"
 
+#include <filesystem>
+
 namespace GEngine {
 
 class RootSignature {
   public:
-    RootSignature(Device& device, const D3D12_ROOT_SIGNATURE_DESC1& desc);
+    RootSignature(Device& device, const std::filesystem::path& path);
 
     GE_NO_COPY_DEFAULT_MOVE(RootSignature)
 

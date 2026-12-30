@@ -5,7 +5,6 @@
 #include "Graphics/D3D12/CommandList.hpp"
 #include "Graphics/D3D12/Device.hpp"
 #include "Graphics/D3D12/PipelineState.hpp"
-#include "Graphics/D3D12/RootSignature.hpp"
 #include "Graphics/D3D12/Texture.hpp"
 #include "Interop/CubeMapBake.h"
 #include "Rendering/Components.hpp"
@@ -30,12 +29,9 @@ class CubeMapBakePass {
     void RenderCubeFaces(CommandList& commandList, PipelineState& pipelineState, const Texture& targetTexture,
                          uint32_t inputSrvIndex, const Buffer& cubeFaceCameraBuffer, const MeshGPU& cubeMesh);
 
-    static RootSignature CreateRootSignature(Device& device);
-    static PipelineState CreatePipelineState(Device& device, const RootSignature& rootSignature,
-                                             const std::filesystem::path& vertexShaderPath,
+    static PipelineState CreatePipelineState(Device& device, const std::filesystem::path& vertexShaderPath,
                                              const std::filesystem::path& pixelShaderPath, DXGI_FORMAT outputFormat);
 
-    RootSignature m_RootSignature;
     PipelineState m_EquirectangularToCubePipeline;
     PipelineState m_IrradianceConvolutionPipeline;
 };

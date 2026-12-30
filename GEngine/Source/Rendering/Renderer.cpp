@@ -159,7 +159,8 @@ Renderer::FrameResource::FrameResource(Device& device)
 }
 
 Renderer::Renderer(HWND hwnd, uint32_t width, uint32_t height, const DeviceDesc& deviceDesc)
-    : m_Device(deviceDesc), m_CommandQueue(m_Device, D3D12_COMMAND_LIST_TYPE_DIRECT), m_Fence(m_Device),
+    : m_Device(deviceDesc), m_RootSignature(m_Device, "Assets/Shaders/root_signature.cso"),
+      m_CommandQueue(m_Device, D3D12_COMMAND_LIST_TYPE_DIRECT), m_Fence(m_Device),
       m_SwapChain(m_Device, hwnd, m_CommandQueue, width, height, SwapChain::NumFrames), m_UploadEngine(m_Device),
       m_GpuResources(m_Device, m_UploadEngine),
       m_FrameResources{FrameResource(m_Device), FrameResource(m_Device), FrameResource(m_Device)},
@@ -703,6 +704,10 @@ void Renderer::Render(const Scene& scene, AssetManager& assetManager, UI::Overla
     PrepareScene(scene, assetManager, frame);
 
     m_Device.SetDescriptorHeaps(frame.GraphicsCommandList);
+
+    auto* cmdList = frame.GraphicsCommandList.GetHandle();
+    cmdList->SetGraphicsRootSignature(m_RootSignature.Get());
+    cmdList->SetComputeRootSignature(m_RootSignature.Get());
 
     m_SkyboxRenderer.BakeEnvironmentMaps(frame.GraphicsCommandList);
 

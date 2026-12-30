@@ -3,6 +3,7 @@
 
 #include "Interop/CubeMapBake.h"
 #include "math.hlsli"
+#include "root_signature.hlsli"
 
 struct VSInput {
     float3 position : POSITION;
@@ -15,10 +16,9 @@ struct PSInput {
 
 ConstantBuffer<CubeMapBakeConstants> constantsCB : register(b0);
 ConstantBuffer<CubeFaceCameraData> cameraDataCB : register(b1);
-SamplerState texSampler : register(s0);
-SamplerState equirectSampler : register(s1);
 
 [shader("vertex")]
+[RootSignature(ROOT_SIGNATURE)]
 PSInput VSMain(VSInput input) {
     PSInput output;
     const row_major float4x4 cameraViewProjection = cameraDataCB.ViewProjection[constantsCB.CameraIndex];

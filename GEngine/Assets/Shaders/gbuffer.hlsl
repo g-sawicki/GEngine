@@ -2,6 +2,7 @@
 #include "Interop/GBuffer.h"
 #include "Interop/Material.h"
 #include "math.hlsli"
+#include "root_signature.hlsli"
 
 struct VSInput {
     float3 position : POSITION;
@@ -27,9 +28,9 @@ struct GBufferRenderTargets {
 
 ConstantBuffer<GBufferConstants> constantsCB : register(b0);
 ConstantBuffer<SceneInfo> sceneInfoCB : register(b1);
-SamplerState texSampler : register(s0);
 
 [shader("vertex")]
+[RootSignature(ROOT_SIGNATURE)]
 PSInput VSMain(VSInput input, uint instanceId : SV_InstanceID) {
     StructuredBuffer<InstanceData> instanceDataSB = ResourceDescriptorHeap[sceneInfoCB.instanceDataIndex];
     const InstanceData instanceData = instanceDataSB[sceneInfoCB.instanceDataOffset + constantsCB.InstanceDataStart + instanceId];
@@ -46,6 +47,7 @@ PSInput VSMain(VSInput input, uint instanceId : SV_InstanceID) {
 }
 
 [shader("pixel")]
+[RootSignature(ROOT_SIGNATURE)]
 GBufferRenderTargets PSMain(PSInput input) {
     StructuredBuffer<MaterialData> materialDataSB = ResourceDescriptorHeap[sceneInfoCB.materialDataIndex];
     const MaterialData materialData = materialDataSB[constantsCB.MaterialIndex];
@@ -54,11 +56,11 @@ GBufferRenderTargets PSMain(PSInput input) {
     Texture2D<float3> normalTexture = ResourceDescriptorHeap[materialData.NormalIndex];
     Texture2D<float3> roughnessMetallicTexture = ResourceDescriptorHeap[materialData.RoughnessMetallicIndex];
 
-    const float4 albedo = albedoTexture.Sample(texSampler, input.uv) * materialData.BaseColorFactor;
+    const float4 albedo = albedoTexture.Sample(anisotropicWrapSampler, input.uv) * materialData.BaseColorFactor;
     if (albedo.a < materialData.AlphaCutoff)
         discard;
-    const float3 normalTS = normalTexture.Sample(texSampler, input.uv) * 2.0f - 1.0f;
-    float2 roughnessMetallic = roughnessMetallicTexture.Sample(texSampler, input.uv).gb;
+    const float3 normalTS = normalTexture.Sample(anisotropicWrapSampler, input.uv) * 2.0f - 1.0f;
+    float2 roughnessMetallic = roughnessMetallicTexture.Sample(anisotropicWrapSampler, input.uv).gb;
     roughnessMetallic *= float2(materialData.RoughnessFactor, materialData.MetallicFactor);
 
     const float3 N = normalize(input.normal);

@@ -9,28 +9,12 @@
 
 namespace GEngine::RenderPass {
 
-BloomPass::BloomPass(Device& device)
-    : m_RootSignature(CreateRootSignature(device)), m_PipelineState(CreatePipelineState(device, m_RootSignature)) {}
+BloomPass::BloomPass(Device& device) : m_PipelineState(CreatePipelineState(device)) {}
 
-RootSignature BloomPass::CreateRootSignature(Device& device) {
-    CD3DX12_ROOT_PARAMETER1 rootParams[3]{};
-    rootParams[0].InitAsConstants(RootConstantCount<BloomConstants>, 0);
-    rootParams[1].InitAsConstantBufferView(1);
-    rootParams[2].InitAsConstantBufferView(2);
-
-    D3D12_ROOT_SIGNATURE_DESC1 rootSigDesc{};
-    rootSigDesc.NumParameters = static_cast<UINT>(std::size(rootParams));
-    rootSigDesc.pParameters = rootParams;
-    rootSigDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED;
-
-    return RootSignature(device, rootSigDesc);
-}
-
-PipelineState BloomPass::CreatePipelineState(Device& device, const RootSignature& rootSignature) {
+PipelineState BloomPass::CreatePipelineState(Device& device) {
     const Shader computeShader{"Assets/Shaders/bloom_cs.cso"};
 
     D3D12_COMPUTE_PIPELINE_STATE_DESC psoDesc{
-        .pRootSignature = rootSignature.Get(),
         .CS = computeShader.GetBytecode(),
     };
 
@@ -41,7 +25,6 @@ void BloomPass::Dispatch(CommandList& commandList, uint32_t inputSrvIndex, uint3
                          const Buffer& sceneInfoBuffer, uint32_t width, uint32_t height,
                          D3D12_GPU_VIRTUAL_ADDRESS blurWeights, const BloomSettings& settings) {
     auto* cmdList = commandList.GetHandle();
-    cmdList->SetComputeRootSignature(m_RootSignature.Get());
     cmdList->SetPipelineState(m_PipelineState.Get());
 
     BloomConstants constants{

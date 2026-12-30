@@ -5,7 +5,6 @@
 #include "Graphics/D3D12/CommandList.hpp"
 #include "Graphics/D3D12/Device.hpp"
 #include "Graphics/D3D12/PipelineState.hpp"
-#include "Graphics/D3D12/RootSignature.hpp"
 #include "Graphics/D3D12/Texture.hpp"
 #include "Rendering/Components.hpp"
 
@@ -21,11 +20,8 @@ class SkyboxPass {
                   const Texture& depthTexture, uint32_t skyboxSrvIndex, Buffer& sceneInfoCB);
 
   private:
-    static RootSignature CreateRootSignature(Device& device);
-    static PipelineState CreatePipelineState(Device& device, const RootSignature& rootSignature,
-                                             DXGI_FORMAT colorFormat, DXGI_FORMAT depthFormat);
+    static PipelineState CreatePipelineState(Device& device, DXGI_FORMAT colorFormat, DXGI_FORMAT depthFormat);
 
-    RootSignature m_RootSignature;
     PipelineState m_PipelineState;
 };
 

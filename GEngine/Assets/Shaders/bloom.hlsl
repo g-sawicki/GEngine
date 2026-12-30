@@ -2,6 +2,7 @@
 #include "Interop/Bloom.h"
 #include "Interop/BlurKernel.h"
 #include "math.hlsli"
+#include "root_signature.hlsli"
 
 ConstantBuffer<BloomConstants> constantsCB : register(b0);
 ConstantBuffer<SceneInfo> sceneInfoCB : register(b1);
@@ -14,6 +15,7 @@ float3 ExtractBrightPass(float3 color, float threshold) {
 }
 
 [shader("compute")]
+[RootSignature(ROOT_SIGNATURE)]
 [numthreads(8, 8, 1)]
 void BloomCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     const uint2 pixelCoords = dispatchThreadId.xy;

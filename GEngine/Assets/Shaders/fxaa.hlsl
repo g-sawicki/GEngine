@@ -1,5 +1,6 @@
 #include "Interop/Common.h"
 #include "Interop/Fxaa.h"
+#include "root_signature.hlsli"
 
 #define FXAA_PC 1
 #define FXAA_HLSL_5 1
@@ -9,9 +10,8 @@
 ConstantBuffer<FxaaConstants> constantsCB : register(b0);
 ConstantBuffer<SceneInfo> sceneInfoCB : register(b1);
 
-SamplerState linearClampSampler : register(s0);
-
 [shader("compute")]
+[RootSignature(ROOT_SIGNATURE)]
 [numthreads(8, 8, 1)]
 void FxaaCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     const uint2 pixelCoords = dispatchThreadId.xy;

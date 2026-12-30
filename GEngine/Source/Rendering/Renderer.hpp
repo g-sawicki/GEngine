@@ -165,6 +165,7 @@ class Renderer {
     RendererSettings m_Settings{};
 
     Device m_Device;
+    RootSignature m_RootSignature;
     CommandQueue m_CommandQueue;
     Fence m_Fence;
     SwapChain m_SwapChain;

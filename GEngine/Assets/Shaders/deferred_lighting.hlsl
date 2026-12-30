@@ -3,14 +3,14 @@
 #include "Interop/GBuffer.h"
 #include "light.hlsli"
 #include "math.hlsli"
+#include "root_signature.hlsli"
 
 ConstantBuffer<DeferredLightingConstants> constantsCB : register(b0);
 ConstantBuffer<SceneInfo> sceneInfoCB : register(b1);
 ConstantBuffer<CascadedShadowMapsData> csmDataCB : register(b2);
-SamplerState linearClampSampler : register(s0);
-SamplerComparisonState shadowSampler : register(s1);
 
 [shader("compute")]
+[RootSignature(ROOT_SIGNATURE)]
 [numthreads(8, 8, 1)]
 void DeferredLightingCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
     const uint2 pixelCoords = dispatchThreadId.xy;
@@ -42,11 +42,10 @@ void DeferredLightingCS(uint3 dispatchThreadId : SV_DispatchThreadID) {
 
     float3 V = normalize(sceneInfoCB.cameraPosition - worldPos);
 
-    float shadow = ComputeShadow(csmDataCB, shadowSampler, sceneInfoCB.cameraPosition, sceneInfoCB.cameraForward,
-                                 worldPos, shadowTexture);
+    float shadow = ComputeShadow(csmDataCB, sceneInfoCB.cameraPosition, sceneInfoCB.cameraForward, worldPos,
+                                 shadowTexture);
 
-    float3 indirectLighting = CalculateIndirectLighting(sceneInfoCB, linearClampSampler, normal, V, material,
-                                                        ambientOcclusion);
+    float3 indirectLighting = CalculateIndirectLighting(sceneInfoCB, normal, V, material, ambientOcclusion);
 
     float3 directLighting = CalculateDirectLighting(sceneInfoCB.lightIndex, sceneInfoCB.lightCount, worldPos, V, normal,
                                                     material, shadow);

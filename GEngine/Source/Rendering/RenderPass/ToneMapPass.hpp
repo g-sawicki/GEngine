@@ -5,7 +5,6 @@
 #include "Graphics/D3D12/CommandList.hpp"
 #include "Graphics/D3D12/Device.hpp"
 #include "Graphics/D3D12/PipelineState.hpp"
-#include "Graphics/D3D12/RootSignature.hpp"
 #include "Interop/ToneMap.h"
 
 namespace GEngine::RenderPass {
@@ -25,10 +24,8 @@ class ToneMapPass {
                   uint32_t width, uint32_t height, const ToneMapSettings& settings);
 
   private:
-    static RootSignature CreateRootSignature(Device& device);
-    static PipelineState CreatePipelineState(Device& device, const RootSignature& rootSignature);
+    static PipelineState CreatePipelineState(Device& device);
 
-    RootSignature m_RootSignature;
     PipelineState m_PipelineState;
 };
 
