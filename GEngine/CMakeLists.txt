@@ -220,8 +220,6 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Source/PCH.hpp"
 )
 
-target_include_directories(${PROJECT_NAME} PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Source")
-
 target_include_directories(${PROJECT_NAME} PUBLIC 
     "${CMAKE_CURRENT_SOURCE_DIR}/Source"
     "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Shaders"
