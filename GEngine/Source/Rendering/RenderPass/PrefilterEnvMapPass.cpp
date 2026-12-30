@@ -18,7 +18,7 @@ void PrefilterEnvMapPass::Dispatch(CommandList& commandList, const PrefilterEnvM
     auto* cmdList = commandList.GetHandle();
 
     const PrefilterEnvMapConstants constants{
-        .InputIndex = inputs.EnvMap.GetSrvIndex(),
+        .InputIndex = inputs.Input.GetSrvIndex(),
         .OutputIndex = inputs.Output.GetUavIndex(inputs.OutputMip),
         .Roughness = inputs.Roughness,
     };

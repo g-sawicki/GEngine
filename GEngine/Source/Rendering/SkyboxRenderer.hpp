@@ -1,12 +1,12 @@
 #pragma once
 
 #include "Core/Utility/Defines.hpp"
-#include "Graphics/D3D12/Buffer.hpp"
 #include "Graphics/D3D12/Texture.hpp"
 #include "Rendering/Components.hpp"
 #include "Rendering/RenderPass/BRDFLUTPass.hpp"
-#include "Rendering/RenderPass/CubeMapBakePass.hpp"
+#include "Rendering/RenderPass/EquirectangularToCubeMapPass.hpp"
 #include "Rendering/RenderPass/GenerateMipsPass.hpp"
+#include "Rendering/RenderPass/IrradianceConvolutionPass.hpp"
 #include "Rendering/RenderPass/PrefilterEnvMapPass.hpp"
 #include "Rendering/RenderPass/SkyboxPass.hpp"
 
@@ -14,6 +14,7 @@
 
 namespace GEngine {
 
+class Buffer;
 class CommandList;
 class Device;
 class GpuResourceCache;
@@ -45,13 +46,13 @@ class SkyboxRenderer {
     UploadEngine& m_UploadEngine;
     GpuResourceCache& m_Resources;
 
-    RenderPass::CubeMapBakePass m_CubeMapBakePass;
+    RenderPass::EquirectangularToCubeMapPass m_EquirectangularToCubeMapPass;
     RenderPass::GenerateMipsPass m_GenerateMipsPass;
+    RenderPass::IrradianceConvolutionPass m_IrradianceConvolutionPass;
     RenderPass::PrefilterEnvMapPass m_PrefilterEnvMapPass;
     RenderPass::BRDFLUTPass m_BRDFLUTPass;
     RenderPass::SkyboxPass m_SkyboxPass;
 
-    Buffer m_CubeFaceCameraCB;
     MeshGPU m_CubeMesh;
 
     Texture m_BRDFLUTTexture;

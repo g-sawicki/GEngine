@@ -4,8 +4,7 @@
 include("${CMAKE_SOURCE_DIR}/cmake/ShaderCompiler.cmake")
 set(SHADER_GEN_DIR "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/Assets/Shaders")
 compile_shader("root_signature.hlsli" "ROOT_SIGNATURE" "rootsig_1_1" "root_signature.cso")
-compile_shader("cubemap_convolution.hlsl" "VSMain" "vs_6_6" "cubemap_convolution_vs.cso")
-compile_shader("cubemap_convolution.hlsl" "PSMain" "ps_6_6" "cubemap_convolution_ps.cso")
+compile_shader("irradiance_convolution.hlsl" "IrradianceConvolutionCS" "cs_6_6" "irradiance_convolution_cs.cso")
 compile_shader("default.hlsl" "VSMain" "vs_6_6" "default_vs.cso")
 compile_shader("default.hlsl" "PSMain" "ps_6_6" "default_ps.cso")
 compile_shader("deferred_lighting.hlsl" "DeferredLightingCS" "cs_6_6" "deferred_lighting_cs.cso")
@@ -25,13 +24,11 @@ compile_shader("skybox.hlsl" "VSMain" "vs_6_6" "skybox_vs.cso")
 compile_shader("skybox.hlsl" "PSMain" "ps_6_6" "skybox_ps.cso")
 compile_shader("ssao.hlsl" "SSAOCS" "cs_6_6" "ssao_cs.cso")
 compile_shader("taa_resolve.hlsl" "TAAResolveCS" "cs_6_6" "taa_resolve_cs.cso")
-compile_shader("equirectangular_to_cubemap.hlsl" "VSMain" "vs_6_6" "equirectangular_to_cubemap_vs.cso")
-compile_shader("equirectangular_to_cubemap.hlsl" "PSMain" "ps_6_6" "equirectangular_to_cubemap_ps.cso")
+compile_shader("equirectangular_to_cubemap.hlsl" "EquirectangularToCubeMapCS" "cs_6_6" "equirectangular_to_cubemap_cs.cso")
 
 set(GENGINE_SHADERS
     "${SHADER_GEN_DIR}/root_signature.cso"
-    "${SHADER_GEN_DIR}/cubemap_convolution_vs.cso"
-    "${SHADER_GEN_DIR}/cubemap_convolution_ps.cso"
+    "${SHADER_GEN_DIR}/irradiance_convolution_cs.cso"
     "${SHADER_GEN_DIR}/default_vs.cso"
     "${SHADER_GEN_DIR}/default_ps.cso"
     "${SHADER_GEN_DIR}/deferred_lighting_cs.cso"
@@ -51,8 +48,7 @@ set(GENGINE_SHADERS
     "${SHADER_GEN_DIR}/skybox_ps.cso"
     "${SHADER_GEN_DIR}/ssao_cs.cso"
     "${SHADER_GEN_DIR}/taa_resolve_cs.cso"
-    "${SHADER_GEN_DIR}/equirectangular_to_cubemap_vs.cso"
-    "${SHADER_GEN_DIR}/equirectangular_to_cubemap_ps.cso"
+    "${SHADER_GEN_DIR}/equirectangular_to_cubemap_cs.cso"
 )
 set(GENGINE_SHADERS "${GENGINE_SHADERS}" PARENT_SCOPE)
 
@@ -66,13 +62,14 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Assets/Shaders/Interop/Blur.h"
     "Assets/Shaders/Interop/BlurKernel.h"
     "Assets/Shaders/Interop/Common.h"
-    "Assets/Shaders/Interop/CubeMapBake.h"
     "Assets/Shaders/Interop/Interop.h"
     "Assets/Shaders/Interop/DeferredLighting.h"
+    "Assets/Shaders/Interop/EquirectangularToCubeMap.h"
     "Assets/Shaders/Interop/ForwardLighting.h"
     "Assets/Shaders/Interop/Fxaa.h"
     "Assets/Shaders/Interop/GBuffer.h"
     "Assets/Shaders/Interop/GenerateMips.h"
+    "Assets/Shaders/Interop/IrradianceConvolution.h"
     "Assets/Shaders/Interop/Light.h"
     "Assets/Shaders/Interop/Material.h"
     "Assets/Shaders/Interop/PrefilterEnvMap.h"
@@ -142,10 +139,10 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Source/Rendering/RenderPass/BloomPass.hpp"
     "Source/Rendering/RenderPass/BlurPass.cpp"
     "Source/Rendering/RenderPass/BlurPass.hpp"
-    "Source/Rendering/RenderPass/CubeMapBakePass.cpp"
-    "Source/Rendering/RenderPass/CubeMapBakePass.hpp"
     "Source/Rendering/RenderPass/DeferredLightingPass.cpp"
     "Source/Rendering/RenderPass/DeferredLightingPass.hpp"
+    "Source/Rendering/RenderPass/EquirectangularToCubeMapPass.cpp"
+    "Source/Rendering/RenderPass/EquirectangularToCubeMapPass.hpp"
     "Source/Rendering/RenderPass/ForwardLightingPass.cpp"
     "Source/Rendering/RenderPass/ForwardLightingPass.hpp"
     "Source/Rendering/RenderPass/FxaaPass.cpp"
@@ -154,6 +151,8 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Source/Rendering/RenderPass/GBufferPass.hpp"
     "Source/Rendering/RenderPass/GenerateMipsPass.cpp"
     "Source/Rendering/RenderPass/GenerateMipsPass.hpp"
+    "Source/Rendering/RenderPass/IrradianceConvolutionPass.cpp"
+    "Source/Rendering/RenderPass/IrradianceConvolutionPass.hpp"
     "Source/Rendering/RenderPass/MotionVectorsResolvePass.cpp"
     "Source/Rendering/RenderPass/MotionVectorsResolvePass.hpp"
     "Source/Rendering/RenderPass/PassHelpers.cpp"

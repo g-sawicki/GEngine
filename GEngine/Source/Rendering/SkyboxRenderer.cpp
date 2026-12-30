@@ -6,7 +6,6 @@
 #include "Graphics/D3D12/CommandList.hpp"
 #include "Graphics/D3D12/D3D12Common.hpp"
 #include "Graphics/D3D12/Device.hpp"
-#include "Interop/CubeMapBake.h"
 #include "Interop/PrefilterEnvMap.h"
 #include "Rendering/GpuResourceCache.hpp"
 #include "Rendering/MeshFactory.hpp"
@@ -14,43 +13,17 @@
 #include "Scene/Skybox.hpp"
 
 #include <bit>
-#include <cstring>
 #include <expected>
 
 namespace GEngine {
 
 namespace {
 
-constexpr DirectX::XMFLOAT3 kCubeMapFaceDirections[kCubeFaceCount] = {
-    {1.0f, 0.0f, 0.0f},  {-1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f},
-    {0.0f, -1.0f, 0.0f}, {0.0f, 0.0f, 1.0f},  {0.0f, 0.0f, -1.0f},
-};
-
-constexpr DirectX::XMFLOAT3 kCubeMapFaceUpVectors[kCubeFaceCount] = {
-    {0.0f, 1.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, -1.0f},
-    {0.0f, 0.0f, 1.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 1.0f, 0.0f},
-};
-
 constexpr DXGI_FORMAT kSkyboxCubeMapFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
 constexpr uint32_t kIrradianceSize = 32;
 
 constexpr uint32_t kPrefilteredEnvMapSize = 128;
 constexpr uint32_t kBRDFLUTSize = 128;
-
-[[nodiscard]] CubeFaceCameraData BuildCubeFaceCameras() {
-    CubeFaceCameraData cameraData{};
-
-    const float fovY = DirectX::XMConvertToRadians(90.0f);
-    for (uint32_t i{}; i < std::size(kCubeMapFaceDirections); ++i) {
-        const DirectX::XMMATRIX view =
-            DirectX::XMMatrixLookToLH(DirectX::XMVectorZero(), DirectX::XMLoadFloat3(&kCubeMapFaceDirections[i]),
-                                      DirectX::XMLoadFloat3(&kCubeMapFaceUpVectors[i]));
-        const DirectX::XMMATRIX projection = DirectX::XMMatrixPerspectiveFovLH(fovY, 1.0f, 0.01f, 100.0f);
-        DirectX::XMStoreFloat4x4(&cameraData.ViewProjection[i], DirectX::XMMatrixMultiply(view, projection));
-    }
-
-    return cameraData;
-}
 
 void TransitionMip(ID3D12GraphicsCommandList4* cmdList, ID3D12Resource* resource, UINT mip, UINT mipCount,
                    D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after) {
@@ -66,12 +39,9 @@ void TransitionMip(ID3D12GraphicsCommandList4* cmdList, ID3D12Resource* resource
 
 SkyboxRenderer::SkyboxRenderer(Device& device, UploadEngine& uploadEngine, GpuResourceCache& resources,
                                const DXGI_FORMAT colorFormat, const DXGI_FORMAT depthFormat)
-    : m_Device(device), m_UploadEngine(uploadEngine), m_Resources(resources),
-      m_CubeMapBakePass(device, kSkyboxCubeMapFormat), m_GenerateMipsPass(device), m_PrefilterEnvMapPass(device),
+    : m_Device(device), m_UploadEngine(uploadEngine), m_Resources(resources), m_EquirectangularToCubeMapPass(device),
+      m_GenerateMipsPass(device), m_IrradianceConvolutionPass(device), m_PrefilterEnvMapPass(device),
       m_BRDFLUTPass(device), m_SkyboxPass(device, colorFormat, depthFormat),
-      m_CubeFaceCameraCB(device, BufferDesc{.Size = sizeof(CubeFaceCameraData),
-                                            .HeapType = D3D12_HEAP_TYPE_UPLOAD,
-                                            .MiscFlags = BufferMiscFlags::ConstantBuffer}),
       m_BRDFLUTTexture(device, TextureDesc{.Width = kBRDFLUTSize,
                                            .Height = kBRDFLUTSize,
                                            .Format = DXGI_FORMAT_R16G16_FLOAT,
@@ -80,11 +50,6 @@ SkyboxRenderer::SkyboxRenderer(Device& device, UploadEngine& uploadEngine, GpuRe
     m_UploadEngine.Begin();
     m_CubeMesh = m_Resources.StageMesh(MeshFactory::Cube());
     m_UploadEngine.Submit();
-
-    const CubeFaceCameraData cameraData = BuildCubeFaceCameras();
-    void* const dst = m_CubeFaceCameraCB.Map();
-    std::memcpy(dst, &cameraData, sizeof(cameraData));
-    m_CubeFaceCameraCB.Unmap();
 }
 
 void SkyboxRenderer::Update(const Skybox& skybox) {
@@ -116,9 +81,8 @@ void SkyboxRenderer::Update(const Skybox& skybox) {
         .DepthOrArraySize = kCubeFaceCount,
         .MipCount = static_cast<uint16_t>(std::bit_width(cubeMapSize)),
         .Format = kSkyboxCubeMapFormat,
-        .Usage = TextureUsage::ShaderResource | TextureUsage::UnorderedAccess | TextureUsage::RenderTarget,
+        .Usage = TextureUsage::ShaderResource | TextureUsage::UnorderedAccess,
         .IsCubeMap = true,
-        .ClearValue = {.Format = kSkyboxCubeMapFormat, .Color = {0.0f, 0.0f, 0.0f, 1.0f}},
         .InitialState = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
     };
     m_CubeMapTexture.Create(m_Device, cubeMapDesc);
@@ -128,9 +92,8 @@ void SkyboxRenderer::Update(const Skybox& skybox) {
         .Height = kIrradianceSize,
         .DepthOrArraySize = kCubeFaceCount,
         .Format = kSkyboxCubeMapFormat,
-        .Usage = TextureUsage::ShaderResource | TextureUsage::RenderTarget,
+        .Usage = TextureUsage::ShaderResource | TextureUsage::UnorderedAccess,
         .IsCubeMap = true,
-        .ClearValue = {.Format = kSkyboxCubeMapFormat, .Color = {0.0f, 0.0f, 0.0f, 1.0f}},
         .InitialState = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
     };
     m_IrradianceTexture.Create(m_Device, irradianceDesc);
@@ -174,17 +137,15 @@ void SkyboxRenderer::BakeEnvironmentMaps(CommandList& commandList) {
     // Equirectangular panorama -> cube map
     TransitionResource(cmdList, m_CubeMapTexture.GetResource(),
                        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                       D3D12_RESOURCE_STATE_RENDER_TARGET);
-    const RenderPass::CubeMapBakeInputs cubeMapInputs{
+                       D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+    const RenderPass::EquirectangularToCubeMapInputs cubeMapInputs{
         .Input = m_PanoramaTexture,
         .Output = m_CubeMapTexture,
-        .CubeFaceCameraCB = m_CubeFaceCameraCB,
-        .CubeMesh = m_CubeMesh,
     };
-    m_CubeMapBakePass.EquirectangularToCube(commandList, cubeMapInputs);
+    m_EquirectangularToCubeMapPass.Dispatch(commandList, cubeMapInputs);
 
     // Cube map mips
-    TransitionResource(cmdList, m_CubeMapTexture.GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
+    TransitionResource(cmdList, m_CubeMapTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     const uint16_t mipCount = m_CubeMapTexture.GetDesc().MipCount;
     for (uint16_t inputMip{}; inputMip + 1 < mipCount; ++inputMip) {
@@ -201,15 +162,13 @@ void SkyboxRenderer::BakeEnvironmentMaps(CommandList& commandList) {
     // Cube map -> diffuse irradiance
     TransitionResource(cmdList, m_IrradianceTexture.GetResource(),
                        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                       D3D12_RESOURCE_STATE_RENDER_TARGET);
-    const RenderPass::CubeMapBakeInputs irradianceInputs{
+                       D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+    const RenderPass::IrradianceConvolutionInputs irradianceInputs{
         .Input = m_CubeMapTexture,
         .Output = m_IrradianceTexture,
-        .CubeFaceCameraCB = m_CubeFaceCameraCB,
-        .CubeMesh = m_CubeMesh,
     };
-    m_CubeMapBakePass.ConvolveIrradiance(commandList, irradianceInputs);
-    TransitionResource(cmdList, m_IrradianceTexture.GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
+    m_IrradianceConvolutionPass.Dispatch(commandList, irradianceInputs);
+    TransitionResource(cmdList, m_IrradianceTexture.GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
     // Cube map -> prefiltered environment map
@@ -219,7 +178,7 @@ void SkyboxRenderer::BakeEnvironmentMaps(CommandList& commandList) {
     for (uint16_t mip{}; mip < kPrefilteredEnvMapMipCount; ++mip) {
         const float roughness = static_cast<float>(mip) / static_cast<float>(kPrefilteredEnvMapMipCount - 1);
         const RenderPass::PrefilterEnvMapInputs inputs{
-            .EnvMap = m_CubeMapTexture,
+            .Input = m_CubeMapTexture,
             .Output = m_PrefilteredEnvMapTexture,
             .OutputMip = mip,
             .Roughness = roughness,

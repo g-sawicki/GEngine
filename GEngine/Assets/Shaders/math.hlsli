@@ -40,6 +40,13 @@ float3 TangentToWorldNormal(float3 normalTS, float3 normal, float4 tangent) {
     return normalize(mul(normalTS, float3x3(T, B, N)));
 }
 
+float3x3 BuildTBN(float3 normal) {
+    const float3 up = abs(normal.z) < 0.999f ? float3(0.0f, 0.0f, 1.0f) : float3(1.0f, 0.0f, 0.0f);
+    const float3 tangent = normalize(cross(up, normal));
+    const float3 bitangent = cross(normal, tangent);
+    return float3x3(tangent, bitangent, normal);
+}
+
 float RadicalInverse_VdC(uint bits) {
     bits = reversebits(bits);
     return float(bits) * 2.3283064365386963e-10f; // 1 / 2^32

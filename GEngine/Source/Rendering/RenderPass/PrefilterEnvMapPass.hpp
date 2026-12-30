@@ -14,7 +14,7 @@ class Texture;
 namespace GEngine::RenderPass {
 
 struct PrefilterEnvMapInputs {
-    const Texture& EnvMap;
+    const Texture& Input;
     const Texture& Output;
     uint16_t OutputMip;
     float Roughness;

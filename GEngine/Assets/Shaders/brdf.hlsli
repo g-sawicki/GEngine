@@ -100,10 +100,8 @@ float3 ImportanceSampleGGX(float2 Xi, float3 N, float roughness) {
     const float sinTheta = sqrt(1.0f - cosTheta * cosTheta);
     const float3 H = float3(cos(phi) * sinTheta, sin(phi) * sinTheta, cosTheta);
 
-    const float3 up = abs(N.z) < 0.999f ? float3(0.0f, 0.0f, 1.0f) : float3(1.0f, 0.0f, 0.0f);
-    const float3 tangent = normalize(cross(up, N));
-    const float3 bitangent = cross(N, tangent);
-    return normalize(tangent * H.x + bitangent * H.y + N * H.z);
+    const float3x3 TBN = BuildTBN(N);
+    return normalize(mul(H, TBN));
 }
 
 #endif // SHADER_BRDF_H
