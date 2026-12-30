@@ -13,8 +13,7 @@ FetchContent_MakeAvailable(DirectX-Headers)
 FetchContent_Declare(
     stb
     GIT_REPOSITORY https://github.com/nothings/stb.git
-    GIT_TAG        master
-    GIT_SHALLOW    TRUE
+    GIT_TAG        21866938dc8288aec83f31bb02e655a0d3847cd7
 )
 FetchContent_Declare(
     stb_image_resize
