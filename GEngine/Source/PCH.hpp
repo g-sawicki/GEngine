@@ -26,10 +26,12 @@
 #include <filesystem>
 #include <format>
 #include <functional>
+#include <future>
 #include <memory>
 #include <optional>
 #include <source_location>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <variant>
 #include <vector>
