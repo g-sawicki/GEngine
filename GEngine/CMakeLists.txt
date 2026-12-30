@@ -236,7 +236,7 @@ else()
 	target_compile_options(${PROJECT_NAME} PUBLIC -Wall -Wextra -Wpedantic)
 endif()
 
-target_precompile_headers(${PROJECT_NAME} PUBLIC "Source/PCH.hpp")
+target_precompile_headers(${PROJECT_NAME} PRIVATE "Source/PCH.hpp")
 
 target_link_libraries(${PROJECT_NAME} PUBLIC d3d12 dxgi dxguid d3dcompiler Microsoft::DirectX-Headers stb assimp spdlog imgui)
 target_link_libraries(${PROJECT_NAME} PRIVATE imgui_backend_win32 imgui_backend_dx12)

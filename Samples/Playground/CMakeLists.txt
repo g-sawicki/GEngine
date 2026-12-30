@@ -7,6 +7,7 @@ target_sources(Playground PRIVATE
 )
 
 target_link_libraries(Playground PRIVATE GEngine)
+target_precompile_headers(Playground REUSE_FROM GEngine)
 
 set(PLAYGROUND_RUNTIME_DIR "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>")
 set_target_properties(Playground PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PLAYGROUND_RUNTIME_DIR}")
