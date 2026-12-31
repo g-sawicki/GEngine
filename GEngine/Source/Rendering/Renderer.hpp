@@ -14,6 +14,7 @@
 #include "Rendering/CascadedShadowMaps.hpp"
 #include "Rendering/Components.hpp"
 #include "Rendering/Culling.hpp"
+#include "Rendering/GPUProfiler.hpp"
 #include "Rendering/GpuResourceCache.hpp"
 #include "Rendering/RenderPass/BloomPass.hpp"
 #include "Rendering/RenderPass/BlurPass.hpp"
@@ -87,6 +88,8 @@ class Renderer {
 
     [[nodiscard]] RendererSettings& GetSettings() noexcept { return m_Settings; }
     [[nodiscard]] const RendererSettings& GetSettings() const noexcept { return m_Settings; }
+
+    [[nodiscard]] std::span<const GPUTiming> GetGPUTimings() const noexcept { return m_GPUProfiler.GetTimings(); }
 
     void SetVSync(bool enabled) noexcept { m_SwapChain.SetVSync(enabled); }
     [[nodiscard]] bool IsVSyncEnabled() const noexcept { return m_SwapChain.IsVSyncEnabled(); }
@@ -168,6 +171,7 @@ class Renderer {
     UploadEngine m_UploadEngine;
     GpuResourceCache m_GpuResources;
     FrameResources m_FrameResources;
+    GPUProfiler m_GPUProfiler;
 
     // Render pass resources
     Texture m_HdrTexture{};

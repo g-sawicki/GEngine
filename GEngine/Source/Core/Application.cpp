@@ -65,7 +65,7 @@ void Application::Run() {
         m_UiOverlay->BeginFrame();
         OnUpdate(deltaTime);
         OnBuildUI();
-        UI::BuildEngineWindow(m_Renderer.GetSettings());
+        UI::BuildEngineWindow(m_Renderer.GetSettings(), m_Renderer.GetGPUTimings());
         Render();
     });
 }

@@ -18,6 +18,12 @@ CommandQueue::CommandQueue(Device& device, D3D12_COMMAND_LIST_TYPE type) {
     ThrowIfFailed(device.Get()->CreateCommandQueue(&desc, IID_PPV_ARGS(&m_CommandQueue)));
 }
 
+uint64_t CommandQueue::GetTimestampFrequency() const {
+    uint64_t ticksPerSecond{};
+    ThrowIfFailed(m_CommandQueue->GetTimestampFrequency(&ticksPerSecond));
+    return ticksPerSecond;
+}
+
 void CommandQueue::ExecuteCommandLists(std::span<ID3D12CommandList* const> commandLists) noexcept {
     m_CommandQueue->ExecuteCommandLists(static_cast<UINT>(commandLists.size()), commandLists.data());
 }

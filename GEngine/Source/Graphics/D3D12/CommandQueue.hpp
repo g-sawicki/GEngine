@@ -13,6 +13,7 @@ class CommandQueue {
     GE_NO_COPY_DEFAULT_MOVE(CommandQueue)
 
     [[nodiscard]] ID3D12CommandQueue* GetHandle() const noexcept { return m_CommandQueue.Get(); }
+    [[nodiscard]] uint64_t GetTimestampFrequency() const;
 
     void ExecuteCommandLists(std::span<ID3D12CommandList* const> commandLists) noexcept;
 

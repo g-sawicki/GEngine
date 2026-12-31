@@ -2,7 +2,9 @@
 
 #include "EngineWindow.hpp"
 
+#include "GPUProfilerPanel.hpp"
 #include "RendererSettingsPanel.hpp"
+#include "Rendering/GPUProfiler.hpp"
 
 #include <imgui.h>
 
@@ -21,9 +23,9 @@ void BuildTab(const char* label, const bool select, const BuildPanel& buildPanel
 
 } // namespace
 
-void BuildEngineWindow(RendererSettings& settings) {
+void BuildEngineWindow(RendererSettings& settings, const std::span<const GPUTiming> timings) {
     static ImGuiKey requestedTab = ImGuiKey_None;
-    for (const ImGuiKey shortcut : {ImGuiKey_F1}) {
+    for (const ImGuiKey shortcut : {ImGuiKey_F1, ImGuiKey_F2}) {
         if (ImGui::IsKeyPressed(shortcut, false)) {
             requestedTab = shortcut;
             ImGui::SetNextWindowCollapsed(false);
@@ -34,6 +36,7 @@ void BuildEngineWindow(RendererSettings& settings) {
     ImGui::SetNextWindowSize({380.0f, 360.0f}, ImGuiCond_FirstUseEver);
     if (ImGui::Begin("GEngine") && ImGui::BeginTabBar("Panels")) {
         BuildTab("Renderer (F1)", requestedTab == ImGuiKey_F1, [&] { BuildRendererSettingsPanel(settings); });
+        BuildTab("GPU profiler (F2)", requestedTab == ImGuiKey_F2, [&] { BuildGPUProfilerPanel(timings); });
         requestedTab = ImGuiKey_None;
         ImGui::EndTabBar();
     }
