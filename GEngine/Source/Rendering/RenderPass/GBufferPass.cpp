@@ -59,7 +59,7 @@ void GBufferPass::Render(CommandList& commandList, const GBufferInputs& inputs) 
     cmdList->SetGraphicsRootConstantBufferView(1, inputs.SceneInfoCB.GetGPUVirtualAddress());
     for (const MeshBatch& batch : inputs.Batches) {
         const GBufferConstants constants{
-            .MaterialIndex = batch.MaterialIndex,
+            .MaterialIndex = batch.Mesh->MaterialIndex,
             .InstanceDataStart = batch.InstanceStart,
         };
         cmdList->SetGraphicsRoot32BitConstants(0, RootConstantCount<GBufferConstants>, &constants, 0);

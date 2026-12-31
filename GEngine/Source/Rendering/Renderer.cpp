@@ -342,12 +342,10 @@ void Renderer::GatherRenderInstances(const Scene& scene, std::vector<RenderInsta
 
         for (const GpuMesh& mesh : gpuModel->Meshes) {
             DirectX::BoundingBox worldBounds;
-            mesh.Geometry.BoundingBox.Transform(worldBounds, worldMatrix);
+            mesh.BoundingBox.Transform(worldBounds, worldMatrix);
 
             instances.push_back({
-                .Mesh = &mesh.Geometry,
-                .MaterialIndex = mesh.MaterialIndex,
-                .AlphaTested = mesh.AlphaTested,
+                .Mesh = &mesh,
                 .World = world,
                 .Normal = normal,
                 .PreviousWorld = previousWorld,
@@ -364,8 +362,8 @@ void Renderer::BuildMeshBatches(std::span<const RenderInstance> instances, const
 
     std::vector<uint32_t> order(visibleItems.Indices.begin(), visibleItems.Indices.end());
     const auto batchKey = [&instances](const uint32_t index) {
-        const RenderInstance& instance = instances[index];
-        return std::tuple{instance.AlphaTested, instance.Mesh, instance.MaterialIndex};
+        const GpuMesh* mesh = instances[index].Mesh;
+        return std::tuple{mesh->AlphaTested, mesh};
     };
     std::ranges::stable_sort(order, {}, batchKey);
 
@@ -375,8 +373,6 @@ void Renderer::BuildMeshBatches(std::span<const RenderInstance> instances, const
         if (i == 0 || batchKey(order[i]) != batchKey(order[i - 1])) {
             batches.push_back({
                 .Mesh = instance.Mesh,
-                .MaterialIndex = instance.MaterialIndex,
-                .AlphaTested = instance.AlphaTested,
                 .InstanceStart = static_cast<uint32_t>(gpuInstances.size()),
                 .InstanceCount = 0,
             });

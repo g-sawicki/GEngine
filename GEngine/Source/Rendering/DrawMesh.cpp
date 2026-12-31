@@ -7,7 +7,7 @@
 
 namespace GEngine {
 
-void DrawMesh(CommandList& commandList, const MeshGPU& mesh, uint32_t instanceCount) {
+void DrawMesh(CommandList& commandList, const GpuMesh& mesh, uint32_t instanceCount) {
     auto* cmdList = commandList.GetHandle();
 
     const D3D12_VERTEX_BUFFER_VIEW vertexBufferView = mesh.VertexBuffer.GetVBV(mesh.VertexStride);

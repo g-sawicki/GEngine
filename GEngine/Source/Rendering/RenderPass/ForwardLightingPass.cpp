@@ -59,7 +59,7 @@ void ForwardLightingPass::Render(CommandList& commandList, const ForwardLighting
         .ShadowIndex = inputs.ShadowMap.GetSrvIndex(),
     };
     for (const MeshBatch& batch : inputs.Batches) {
-        constants.MaterialIndex = batch.MaterialIndex;
+        constants.MaterialIndex = batch.Mesh->MaterialIndex;
         constants.InstanceDataStart = batch.InstanceStart;
         cmdList->SetGraphicsRoot32BitConstants(0, RootConstantCount<ForwardLightingConstants>, &constants, 0);
 

@@ -65,12 +65,12 @@ void ShadowPass::Render(CommandList& commandList, const ShadowInputs& inputs) {
                                        clearValue.DepthStencil.Stencil, 0, nullptr);
         for (const MeshBatch& batch : inputs.CascadeBatches[cascadeIndex]) {
             const ShadowPassConstants constants{
-                .MaterialIndex = batch.MaterialIndex,
+                .MaterialIndex = batch.Mesh->MaterialIndex,
                 .InstanceDataStart = batch.InstanceStart,
                 .CascadeIndex = cascadeIndex,
             };
-            cmdList->SetPipelineState(batch.AlphaTested ? m_AlphaTestedPipelineState.Get()
-                                                        : m_OpaquePipelineState.Get());
+            cmdList->SetPipelineState(batch.Mesh->AlphaTested ? m_AlphaTestedPipelineState.Get()
+                                                              : m_OpaquePipelineState.Get());
             cmdList->SetGraphicsRoot32BitConstants(0, RootConstantCount<ShadowPassConstants>, &constants, 0);
 
             DrawMesh(commandList, *batch.Mesh, batch.InstanceCount);

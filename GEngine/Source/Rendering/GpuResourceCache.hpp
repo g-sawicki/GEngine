@@ -33,7 +33,7 @@ class GpuResourceCache {
     [[nodiscard]] std::span<const MaterialData> GetMaterials() const noexcept { return m_Materials; }
 
   private:
-    [[nodiscard]] MeshGPU StageMesh(const Mesh& mesh);
+    [[nodiscard]] GpuMesh StageMesh(const Mesh& mesh);
     void EnsureDefaultTextures();
     std::shared_ptr<Texture> GetOrCreateTexture(const TextureSource& source, std::span<const Image> mips);
     std::shared_ptr<Texture> CreateTexture(std::span<const Image> mips);

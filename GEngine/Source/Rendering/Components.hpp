@@ -26,7 +26,7 @@ struct Transform {
     }
 };
 
-struct MeshGPU {
+struct GpuMesh {
     Buffer VertexBuffer{};
     Buffer IndexBuffer{};
     UINT VertexStride{};
@@ -34,12 +34,13 @@ struct MeshGPU {
 
     DirectX::BoundingBox BoundingBox{};
     D3D_PRIMITIVE_TOPOLOGY PrimitiveTopology{D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST};
+
+    uint32_t MaterialIndex{};
+    bool AlphaTested{};
 };
 
 struct RenderInstance {
-    const MeshGPU* Mesh{};
-    uint32_t MaterialIndex{};
-    bool AlphaTested{};
+    const GpuMesh* Mesh{};
     DirectX::XMFLOAT3X4 World{};
     DirectX::XMFLOAT3X4 Normal{};
     DirectX::XMFLOAT3X4 PreviousWorld{};
@@ -48,17 +49,9 @@ struct RenderInstance {
 };
 
 struct MeshBatch {
-    const MeshGPU* Mesh{};
-    uint32_t MaterialIndex{};
-    bool AlphaTested{};
+    const GpuMesh* Mesh{};
     uint32_t InstanceStart{};
     uint32_t InstanceCount{};
-};
-
-struct GpuMesh {
-    MeshGPU Geometry{};
-    uint32_t MaterialIndex{};
-    bool AlphaTested{};
 };
 
 struct GpuModel {

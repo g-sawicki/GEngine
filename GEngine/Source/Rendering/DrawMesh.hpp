@@ -5,8 +5,8 @@
 namespace GEngine {
 
 class CommandList;
-struct MeshGPU;
+struct GpuMesh;
 
-void DrawMesh(CommandList& commandList, const MeshGPU& mesh, uint32_t instanceCount = 1);
+void DrawMesh(CommandList& commandList, const GpuMesh& mesh, uint32_t instanceCount = 1);
 
 } // namespace GEngine
