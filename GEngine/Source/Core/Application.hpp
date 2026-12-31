@@ -6,6 +6,7 @@
 #include "Rendering/Renderer.hpp"
 #include "Scene/AssetManager.hpp"
 #include "Scene/Scene.hpp"
+#include "UI/EngineWindow.hpp"
 
 #include <concepts>
 #include <cstdlib>
@@ -53,6 +54,7 @@ class Application {
     Window m_Window;
     Renderer m_Renderer;
     std::unique_ptr<UI::Overlay> m_UiOverlay;
+    UI::EngineWindow m_EngineWindow;
 
     // Timing
     uint64_t m_FrameCounter{};

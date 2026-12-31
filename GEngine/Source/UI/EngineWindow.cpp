@@ -2,11 +2,12 @@
 
 #include "EngineWindow.hpp"
 
-#include "GPUProfilerPanel.hpp"
 #include "RendererSettingsPanel.hpp"
 #include "Rendering/GPUProfiler.hpp"
 
 #include <imgui.h>
+
+#include <utility>
 
 namespace GEngine::UI {
 
@@ -23,21 +24,23 @@ void BuildTab(const char* label, const bool select, const BuildPanel& buildPanel
 
 } // namespace
 
-void BuildEngineWindow(RendererSettings& settings, const std::span<const GPUTiming> timings) {
-    static ImGuiKey requestedTab = ImGuiKey_None;
-    for (const ImGuiKey shortcut : {ImGuiKey_F1, ImGuiKey_F2}) {
-        if (ImGui::IsKeyPressed(shortcut, false)) {
-            requestedTab = shortcut;
+void EngineWindow::Build(RendererSettings& settings, const std::span<const GPUTiming> timings) {
+    m_GPUProfilerPanel.RecordFrame(timings);
+
+    constexpr std::pair<ImGuiKey, Tab> shortcuts[]{{ImGuiKey_F1, Tab::Renderer}, {ImGuiKey_F2, Tab::GPUProfiler}};
+    for (const auto [key, tab] : shortcuts) {
+        if (ImGui::IsKeyPressed(key, false)) {
+            m_RequestedTab = tab;
             ImGui::SetNextWindowCollapsed(false);
             ImGui::SetNextWindowFocus();
         }
     }
 
-    ImGui::SetNextWindowSize({380.0f, 360.0f}, ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize({380.0f, 440.0f}, ImGuiCond_FirstUseEver);
     if (ImGui::Begin("GEngine") && ImGui::BeginTabBar("Panels")) {
-        BuildTab("Renderer (F1)", requestedTab == ImGuiKey_F1, [&] { BuildRendererSettingsPanel(settings); });
-        BuildTab("GPU profiler (F2)", requestedTab == ImGuiKey_F2, [&] { BuildGPUProfilerPanel(timings); });
-        requestedTab = ImGuiKey_None;
+        BuildTab("Renderer (F1)", m_RequestedTab == Tab::Renderer, [&] { BuildRendererSettingsPanel(settings); });
+        BuildTab("GPU profiler (F2)", m_RequestedTab == Tab::GPUProfiler, [&] { m_GPUProfilerPanel.Build(timings); });
+        m_RequestedTab.reset();
         ImGui::EndTabBar();
     }
     ImGui::End();

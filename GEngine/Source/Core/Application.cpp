@@ -4,7 +4,6 @@
 #include "CommandLine.hpp"
 #include "Core/UI/UiOverlay.hpp"
 #include "Log.hpp"
-#include "UI/EngineWindow.hpp"
 #include "UI/ImGui/Backends/Win32/ImGuiWin32PlatformBackend.hpp"
 #include "UI/ImGui/ImGuiLayer.hpp"
 
@@ -65,7 +64,7 @@ void Application::Run() {
         m_UiOverlay->BeginFrame();
         OnUpdate(deltaTime);
         OnBuildUI();
-        UI::BuildEngineWindow(m_Renderer.GetSettings(), m_Renderer.GetGPUTimings());
+        m_EngineWindow.Build(m_Renderer.GetSettings(), m_Renderer.GetGPUTimings());
         Render();
     });
 }
