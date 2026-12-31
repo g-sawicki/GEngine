@@ -1,6 +1,6 @@
 #include "PCH.hpp"
 
-#include "RendererSettingsWindow.hpp"
+#include "RendererSettingsPanel.hpp"
 
 #include "Rendering/Renderer.hpp"
 
@@ -101,25 +101,22 @@ void BuildSection(const char* name, Settings& settings, void (*build)(Settings&)
 
 } // namespace
 
-void BuildRendererSettingsWindow(RendererSettings& settings) {
-    if (ImGui::Begin("Renderer")) {
-        if (ImGui::RadioButton("Forward", settings.Mode == RenderMode::Forward))
-            settings.Mode = RenderMode::Forward;
-        ImGui::SameLine();
-        if (ImGui::RadioButton("Deferred", settings.Mode == RenderMode::Deferred))
-            settings.Mode = RenderMode::Deferred;
+void BuildRendererSettingsPanel(RendererSettings& settings) {
+    if (ImGui::RadioButton("Forward", settings.Mode == RenderMode::Forward))
+        settings.Mode = RenderMode::Forward;
+    ImGui::SameLine();
+    if (ImGui::RadioButton("Deferred", settings.Mode == RenderMode::Deferred))
+        settings.Mode = RenderMode::Deferred;
 
-        BuildSection("Shadows", settings.Shadows, BuildShadows);
+    BuildSection("Shadows", settings.Shadows, BuildShadows);
 
-        ImGui::BeginDisabled(settings.Mode != RenderMode::Deferred);
-        BuildSection("SSAO", settings.SSAO, BuildSSAO);
-        ImGui::EndDisabled();
+    ImGui::BeginDisabled(settings.Mode != RenderMode::Deferred);
+    BuildSection("SSAO", settings.SSAO, BuildSSAO);
+    ImGui::EndDisabled();
 
-        BuildSection("Anti-aliasing", settings.AntiAliasing, BuildAntiAliasing);
-        BuildSection("Bloom", settings.Bloom, BuildBloom);
-        BuildSection("Tone mapping", settings.ToneMapping, BuildToneMapping);
-    }
-    ImGui::End();
+    BuildSection("Anti-aliasing", settings.AntiAliasing, BuildAntiAliasing);
+    BuildSection("Bloom", settings.Bloom, BuildBloom);
+    BuildSection("Tone mapping", settings.ToneMapping, BuildToneMapping);
 }
 
 } // namespace GEngine::UI

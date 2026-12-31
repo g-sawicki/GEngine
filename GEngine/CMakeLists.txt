@@ -191,6 +191,8 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Source/Rendering/UploadEngine.cpp"
     "Source/Rendering/UploadEngine.hpp"
 
+    "Source/UI/EngineWindow.cpp"
+    "Source/UI/EngineWindow.hpp"
     "Source/UI/ImGui/Backends/D3D12/ImGuiD3D12RendererBackend.cpp"
     "Source/UI/ImGui/Backends/D3D12/ImGuiD3D12RendererBackend.hpp"
     "Source/UI/ImGui/Backends/Win32/ImGuiWin32PlatformBackend.cpp"
@@ -198,8 +200,8 @@ target_sources(${PROJECT_NAME} PRIVATE
     "Source/UI/ImGui/ImGuiBackend.hpp"
     "Source/UI/ImGui/ImGuiLayer.cpp"
     "Source/UI/ImGui/ImGuiLayer.hpp"
-    "Source/UI/RendererSettingsWindow.cpp"
-    "Source/UI/RendererSettingsWindow.hpp"
+    "Source/UI/RendererSettingsPanel.cpp"
+    "Source/UI/RendererSettingsPanel.hpp"
 
     "Source/Scene/AssetManager.cpp"
     "Source/Scene/AssetManager.hpp"

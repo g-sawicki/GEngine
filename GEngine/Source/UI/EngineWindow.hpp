@@ -6,6 +6,6 @@ struct RendererSettings;
 
 namespace GEngine::UI {
 
-void BuildRendererSettingsWindow(RendererSettings& settings);
+void BuildEngineWindow(RendererSettings& settings);
 
 } // namespace GEngine::UI
